@@ -1,0 +1,162 @@
+# SidekickCP: changes from Sidekick 3.1.5
+
+SidekickCP is a modified version of [Sidekick](https://github.com/seekey13/Sidekick) v3.1.5 by **Seekey**, released
+under the same GNU GPL v3 or later. Everything below is a change from that release; everything not listed works as it
+does in Sidekick.
+
+The goal: heal the way the external tool **CurePlease** does. Fast, Curaga-first, cures before debuff removal, and
+speed over MP when people are in trouble. Plus a few interface additions.
+
+---
+
+## 1. Name, files and folders
+
+| | Sidekick 3.1.5 | SidekickCP |
+|---|---|---|
+| Addon folder / main file | `addons/sidekick/Sidekick.lua` | `addons/SidekickCP/SidekickCP.lua` |
+| Load command | `/addon load sidekick` | `/addon load sidekickcp` |
+| Settings, profiles, theme, session files | `config/addons/sidekick/` | `config/addons/sidekickcp/` |
+| Version | `3.1.5` | `3.1.5-cp1` |
+| HUD title | Sidekick | SidekickCP |
+
+- Chat commands are unchanged (`/sk`, `/sidekick`). **Don't load Sidekick and SidekickCP together**: both answer `/sk`.
+- Settings start fresh under the new folder. To keep yours, copy `config/addons/sidekick/` to
+  `config/addons/sidekickcp/` before the first load.
+- Every alt on the PC should run SidekickCP: sessions find each other through the `sidekickcp` folder, so a SidekickCP
+  session does not see a Sidekick one.
+
+---
+
+## 2. Healing speed and order
+
+### 2.1 Shorter lockout between casts (`core/can.lua`)
+- `can.SPELL_THROTTLE` lowered from **3.1 s to 2.0 s**, as CurePlease releases its cast lock about 2 s after the cast
+  bar fills. Sidekick sends the next spell sooner after each cast.
+
+### 2.2 All healing before debuff removal (`core/engine.lua`)
+- Behavior order was: urgent healing → **debuff removal** → … → efficient healing.
+- Now: urgent healing → **efficient healing** → debuff removal → wake → recover → … Every cure goes ahead of a -na
+  spell, as in CurePlease.
+
+### 2.3 Overcure (`behaviors/heal.lua`, setting `heal.overcure`, default **on**)
+- Sidekick 3.1.5 held up to 15 s in the Danger band for a cure nearly off recast.
+- With Overcure on, nothing waits: when the best tier is on recast, the closest tier that is ready goes, bigger
+  (overcuring) or smaller. Turn it off for the original hold.
+
+### 2.4 Efficient-band holds made optional (`heal.wait_regen`, `heal.no_overheal`, default **off**)
+- **Wait for Regen**: counting a ticking Regen's HP as already healed (and waiting for it) is now an option. Off: heal
+  now, as CurePlease does.
+- **Never overheal**: waiting while every heal would overheal is now an option. Off: heal now.
+
+### 2.5 Heal range (`heal.max_dist`, default **20 yalms**, 0 = no limit)
+- Party members farther than this from you are never healed, never cast on, and don't count toward the Curaga rule.
+  You are always included.
+
+---
+
+## 3. Curaga rule (CurePlease-style) (`behaviors/heal.lua`)
+
+A new step that runs **before all other healing** (before Critical), switched by `heal.curaga_rule` (default **on**).
+An area cure goes as soon as either trigger is met within one area cure's reach:
+
+| Setting | Default | Fires when |
+|---|---|---|
+| **Curaga in danger** (`heal.curaga_danger`) | 2 | this many members are under their Danger line |
+| **Curaga members** (`heal.curaga_count`) + **Curaga under** (`heal.curaga_under`) | 3 at 75 % | this many members are at or under the % |
+
+- 0 turns a trigger off. The danger trigger is checked first.
+- **Tier**: the biggest area cure that doesn't overheal the worst member it covers (else the smallest); with Overcure,
+  the closest ready tier if the best is on recast.
+- **Divine Seal first** when someone the Curaga covers is under their Critical line and Divine Seal (or another boost
+  for the cure) is ready.
+- **Curaga on** (`heal.curaga_target`): who it's cast on. Default **Lowest member** (the lowest on HP of those that
+  triggered it), or pick a member. A picked member is used while in range and the Curaga on them covers enough of the
+  others; otherwise the lowest member, then whoever's area covers the most.
+
+---
+
+## 4. Party and alliance defaults
+
+- **Alliance**: in an alliance, healing and debuff removal default to **your own party only**; the other alliance
+  parties start unticked (`settings.left_out`). Tick them under Heal targets / Remove to include them. Existing
+  explicit choices are kept.
+- **Area buffs: only check myself** (`buff.self_aoe`) now defaults to **on** (a one-time migration turns it on in older
+  settings files). Off, it also checks party members within **10 yalms** (the spell's area); the tooltip says so.
+- **Ignore trusts** (`buff.ignore_trusts`, default **on**): trusts are never looked at for buffs. A trust lacking a buff
+  never makes it go, never holds it, and never gets one aimed at it.
+
+---
+
+## 5. New picks and options
+
+### 5.1 Devotion target (WHM, Heal page)
+- A **Devotion on** dropdown on the Heal page (also under Recover): Lowest MP, or a party member (those with MP listed
+  first). Same setting as `/sk devotion`.
+
+### 5.2 Wake sleepers: spell to use (`wake.spell`)
+- A **Wake with** dropdown: Auto (Curaga for two or more asleep, else the cheapest), or a family (Cure, Curaga, Curing
+  Waltz…), its cheapest tier that can go. Falls back to Auto while the picked family can't go.
+
+### 5.3 Drain / Aspir: highest available
+- Drain and Aspir rows have a dropdown in place of per-tier checkboxes: **Auto (highest available)** casts the highest
+  tier that's ready (Aspir II on recast → Aspir), or pick one tier.
+
+### 5.4 Drain Samba / Aspir Samba: highest available (DNC)
+- The Samba row's pick adds **Drain Samba (highest available)** and **Aspir Samba (highest available)**: the highest
+  tier of that Samba that can go, else its highest, waited for. Picks are stored as `best:<family>` (`settings.picks`).
+
+### 5.5 Songs / Rolls before heals (BRD, COR) (`song.ahead`, `roll.ahead`, default **off**)
+- **Songs before heals** / **Rolls before heals**: your songs or rolls (Double-Up included) go ahead of every heal,
+  the Curaga rule and Critical too. Only Light Arts / Addendum: White go before them. Off: healing first, as before.
+
+---
+
+## 6. Interface (Standard theme)
+
+- **Window scale** at the top of Sidekick Settings: `< 100% >` stepper, 5 % steps, 50–200 %; click the value to type
+  one (`ui.scale`).
+- **Resizable Settings window** with a resize triangle in the bottom-right corner; its size is saved
+  (`ui.settings_w`, `ui.settings_h`).
+- **HUD menu** (☰ on the HUD title row): jump to any Settings page, Debug mode, `/sk state`, `/sk catalog`, Party State,
+  the widget, `/sk alt`, and the themes.
+- **TOOLS** in the Settings sidebar (under the pages): Party State, Widget, Debug mode, Print state, Print catalog,
+  Other sessions.
+- **Party State window** (`ui/party_state.lua`, `ui.party_state`): Classic's party table for the Standard theme.
+  Slot, name, job, HP, MP, TP, buffs (all on hover), distance and status for party, pet, alliance and tracked players.
+- **Debug** section on the UI / Log page: Debug mode switch and a Print state button.
+- **Heal page** sections: RANGE, CURAGA RULE, CURE TIERS (Overcure), EFFICIENT HEALING (Wait for Regen, Never
+  overheal), POTENCY, HEAL TARGETS, DEVOTION.
+- **Buff page**: Ignore trusts switch, and the 10-yalm note for Area buffs.
+- Tooltips updated for the alliance defaults and new options.
+
+## 7. Interface (Classic theme)
+
+- Heal: Heal Range, Curaga Rule with Curaga in Danger / Curaga Members / Curaga (HP%) / Curaga On, Overcure, Wait for
+  Regen, Never Overheal.
+- Party State: Ignore Trusts checkbox; updated Area-buff tooltip.
+- Wake: Wake With pick. Songs / Rolls: Songs / Rolls Before Heals.
+- Rows with a tier dropdown (Drain, Aspir) draw it after their checkbox.
+
+---
+
+## 8. Internal
+
+- `settings.left_out(set, u)`, `settings.best_family(pick)`, `settings.picks(pick, a)` added (`core/settings.lua`).
+- `kit.typed()` (typed number box) and the `left` / `menu` icons added (`ui/kit.lua`).
+- To stay under LuaJIT's limit of 200 locals per chunk, `ui/window.lua`'s tooltip strings live in one `TIPS` table and
+  the Party State window and sidebar tools are in `ui/party_state.lua`.
+- New settings, with their defaults: `heal.curaga_rule = true`, `heal.curaga_count = 3`, `heal.curaga_under = 75`,
+  `heal.curaga_danger = 2`, `heal.curaga_target = ''`, `heal.max_dist = 20`, `heal.overcure = true`,
+  `heal.wait_regen = false`, `heal.no_overheal = false`, `buff.self_aoe = true`, `buff.ignore_trusts = true`,
+  `wake.spell = ''`, `song.ahead = false`, `roll.ahead = false`, `ui.party_state = false`.
+
+## Files changed from Sidekick 3.1.5
+
+`SidekickCP.lua` (renamed from `Sidekick.lua`), `behaviors/buff.lua`, `behaviors/heal.lua`, `behaviors/recover.lua`,
+`behaviors/remove.lua`, `behaviors/wake.lua`, `core/can.lua`, `core/engine.lua`, `core/ja.lua`, `core/settings.lua`,
+`core/share.lua`, `core/themes.lua`, `jobs/brd.lua`, `jobs/cor.lua`, `ui/classic.lua`, `ui/kit.lua`, `ui/model.lua`,
+`ui/window.lua`, `README.md`; new: `ui/party_state.lua`, `CHANGES.md`.
+
+**Testing:** loaded and used in game on CatsEyeXI (WHM/DNC). Not every option has been exercised in game yet
+(BRD/COR songs and rolls before heals in particular). Upstream Sidekick's automated tests (`tests/`) are not part of
+this repository and were not run against these changes.
