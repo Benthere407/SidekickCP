@@ -20,7 +20,8 @@ local util = require('core.util')
 local can = {}
 
 can.THROTTLE = 1.1        -- the server's lockout after any action
-can.SPELL_THROTTLE = 2.0  -- ...and after a spell, counted from when it lands (CurePlease-like; was 3.1)
+can.SPELL_THROTTLE = 2.0  -- ...and after a spell, counted from when it lands (CurePlease-like; was 3.1); set each
+                          -- tick from heal.cast_gap, learned from packets (core/engine.lua: tune)
 
 -- Valid-target flags (spell/ability Targets). ALLY is a player outside your
 -- party, in your alliance or not: Cure, Protect, Haste, the -na spells and

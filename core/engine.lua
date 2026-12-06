@@ -197,8 +197,45 @@ function engine.gather(g, cfg, mem)
     return '/p Gather together for ' .. a.name
 end
 
+-- The wait after a spell lands before the next one (can.SPELL_THROTTLE), learned from packets (heal.learn_gap):
+-- a spell sent at the edge of the wait that the server takes (its "began casting" 0x028 comes back) shortens it by
+-- GAP_DOWN; one that it doesn't (no cast within PROBE_WAIT: too soon, or another reason, which errs on the slow side)
+-- lengthens it by GAP_UP. It starts at heal.cast_gap (ms) and stays within GAP_MIN..GAP_MAX. Learning off: heal.cast_gap.
+engine.GAP_MIN, engine.GAP_MAX = 1.0, 3.5   -- seconds
+engine.GAP_DOWN, engine.GAP_UP = 0.02, 0.25 -- per cast taken / turned down: one turned down in ~12 at the edge
+engine.GAP_EDGE = 0.35                      -- a spell sent within this of the wait's end tests it
+engine.PROBE_WAIT = 1.0                     -- seconds for the cast to show before it counts as turned down
+
+local function tune(g, cfg, mem)
+    local h = cfg and cfg.heal or {}
+    local set = util.clamp((tonumber(h.cast_gap) or 2000) / 1000, engine.GAP_MIN, engine.GAP_MAX)
+    if mem.gap_set ~= set or not mem.gap then mem.gap, mem.gap_set = set, set end  -- the slider moved: start there
+    if h.learn_gap == false then
+        mem.gap, mem.probe = set, nil
+    else
+        local p = mem.probe
+        if p then
+            local took = (g.cast_at and g.cast_at >= p.at) or (g.finished and g.finished >= p.at)
+            if took then
+                mem.gap, mem.probe = math.max(engine.GAP_MIN, mem.gap - engine.GAP_DOWN), nil
+            elseif g.now - p.at > engine.PROBE_WAIT then
+                mem.gap, mem.probe = math.min(engine.GAP_MAX, mem.gap + engine.GAP_UP), nil
+            end
+        end
+    end
+    can.SPELL_THROTTLE = mem.gap
+end
+
+-- Seconds until the server takes a command (engine.ready's lockouts), 0 when it will: the Action Queue window.
+function engine.wait_left(g, mem)
+    local after_any = can.THROTTLE - (g.now - (mem.sent_at or -math.huge))
+    local after_last = (g.spell_finish and can.SPELL_THROTTLE or can.THROTTLE) - (g.now - (g.finished or -math.huge))
+    return math.max(0, after_any, after_last)
+end
+
 -- Whether the server will take a command yet.
-function engine.ready(g, mem)
+function engine.ready(g, mem, cfg)
+    tune(g, cfg, mem)
     local since_finish = g.now - (g.finished or -math.huge)
     return g.now - (mem.sent_at or -math.huge) >= can.THROTTLE
         and since_finish >= (g.spell_finish and can.SPELL_THROTTLE or can.THROTTLE)
@@ -227,6 +264,14 @@ end
 -- status to cancel mid-cast is noted (engine.cancel), and the intent's behavior is told.
 function engine.sent(intent, g, mem)
     mem.sent_at = g.now
+    -- A spell sent at the edge of the post-spell wait tests it (tune, above).
+    local a = intent.action
+    if a and a.kind == 'ma' and g.spell_finish and g.finished and mem.gap
+            and g.now - g.finished < mem.gap + engine.GAP_EDGE then
+        mem.probe = { at = g.now }
+    else
+        mem.probe = nil
+    end
     mem.cancel = intent.cancel and { id = intent.cancel, at = g.now } or nil
     for _, id in ipairs(intent.expect or {}) do
         mem.expect = mem.expect or {}

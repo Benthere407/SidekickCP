@@ -797,6 +797,8 @@ function model.build(g, cat, cfg, status, names)
                  curaga_under = tonumber(h.curaga_under) or 75, curaga_danger = tonumber(h.curaga_danger) or 2,
                  curaga_target = h.curaga_target or '', curaga_names = curaga_names,
                  max_dist = tonumber(h.max_dist) or 20,
+                 cast_gap = tonumber(h.cast_gap) or 2000, learn_gap = h.learn_gap ~= false,
+                 gap_now = math.floor(can.SPELL_THROTTLE * 1000 + 0.5),
                  wait_regen = h.wait_regen == true, no_overheal = h.no_overheal == true, overcure = h.overcure ~= false,
                  -- every heal efficient healing could use is off (for the focus member: every one that can
                  -- reach them): Heal under (Focus heal under) can do nothing
@@ -907,7 +909,7 @@ model.REMOTE_SET = {
     ['heal.threshold'] = { 1, 99 }, ['heal.danger'] = { 1, 99 }, ['heal.critical'] = { 1, 99 },
     ['heal.focus_threshold'] = { 1, 99 }, ['heal.focus_danger'] = { 1, 99 }, ['heal.focus_critical'] = { 1, 99 }, ['heal.cure_potency'] = { 0, 50 }, ['heal.waltz_potency'] = { 0, 50 },
     ['heal.regen_potency'] = { 0, 30 }, ['heal.focus'] = 'name', ['heal.reserve'] = 'bool',
-    ['heal.curaga_rule'] = 'bool', ['heal.curaga_count'] = { 0, 6 }, ['heal.curaga_target'] = 'name', ['heal.max_dist'] = { 0, 30 }, ['heal.curaga_danger'] = { 0, 6 }, ['heal.curaga_under'] = { 1, 99 },
+    ['heal.curaga_rule'] = 'bool', ['heal.curaga_count'] = { 0, 6 }, ['heal.curaga_target'] = 'name', ['heal.max_dist'] = { 0, 30 }, ['heal.cast_gap'] = { 1000, 3500 }, ['heal.learn_gap'] = 'bool', ['heal.curaga_danger'] = { 0, 6 }, ['heal.curaga_under'] = { 1, 99 },
     ['heal.wait_regen'] = 'bool', ['heal.no_overheal'] = 'bool', ['heal.overcure'] = 'bool',
     ['wake.spell'] = 'name',
     ['recover.mp'] = { 1, 99 }, ['recover.tp'] = { 0, 3000 }, ['recover.min_tp'] = { 0, 3000 }, ['recover.target'] = 'name',
@@ -1144,6 +1146,16 @@ function model.actions(cfg, status, changed, tracking, send, theme)
     -- Track a player: by name, or your target when nil. This session only, as untracking.
     function act.track(name) tracking.add(name) end
     function act.untrack(name) tracking.remove(name) end
+    -- Tracked players' saved names (ui.track_names): kept, ticked (tracked whenever near) or not; forgotten.
+    act.save_track = saving(function (name, on)
+        cfg.ui.track_names = cfg.ui.track_names or {}
+        cfg.ui.track_names[name] = on == true
+        if not on then tracking.remove(name, true) end
+    end)
+    act.forget_track = saving(function (name)
+        if cfg.ui.track_names then cfg.ui.track_names[name] = nil end
+        tracking.remove(name, true)
+    end)
     -- A member skipped by healing is never healed for their own sake; `skip` sets it, toggled without it.
     -- Kept as true (skipped) or false (healed): false turns on an alliance member, who is skipped by default.
     act.skip = saving(function (name, skip)

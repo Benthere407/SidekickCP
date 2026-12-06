@@ -919,6 +919,15 @@ local function draw_heal_settings(view, pg)
     if h.focus_threshold <= h.focus_danger and not h.no_focus_efficient then
         note(pg, t('Focus heal under is at or under Focus danger under: the focus member gets danger heals only.'), P.amber)
     end
+    subheader(pg, 'SPEED')
+    slider(pg, 'Wait after a spell', 'heal.cast_gap', h.cast_gap or 2000,
+        'How long after a spell lands before the next one is sent (the server turns down one sent too soon). '
+            .. 'Sidekick 3.1.5: 3100. CurePlease: about 2000.', 'ms')
+    switch(pg, 'Learn the wait', 'heal.learn_gap', h.learn_gap ~= false,
+        'Read from packets: each spell sent right at the end of the wait that the server takes (its "began casting" '
+            .. 'packet comes back) shortens the wait a little; one it turns down lengthens it more. Starts at the '
+            .. 'value above; stays between 1000 and 3500 ms.')
+    if h.learn_gap ~= false and h.gap_now then note(pg, f('Wait now: %d ms', h.gap_now), P.faint) end
     subheader(pg, 'RANGE')
     slider(pg, 'Heal range', 'heal.max_dist', h.max_dist or 20,
         'Members farther than this from you are never healed or cast on, and don\'t count toward the Curaga rule. '
@@ -1272,6 +1281,9 @@ local function draw_track(view, pg)
         note(pg, view.session and f('Target a player outside the alliance in %s\'s game to track them there.', view.session)
             or t('Target a player outside your alliance to track them, or /sk track Name.'))
     end
+    if not view.session then  -- yours: the saved names (ui/track_saved.lua)
+        require('ui.track_saved').draw(view, pg, act, { line = line, note = note, subheader = subheader })
+    end
 end
 
 -- A profile's line in the list: lit when it's the one in use. Returns clicked.
@@ -1439,6 +1451,11 @@ local function draw_ui(view, pg)
     switch(pg, 'Always load stopped', 'ui.load_stopped', view.ui.load_stopped ~= false,
         'Start stopped each time Sidekick loads. Off: automation comes back as it was when Sidekick last ran, running '
         .. 'or stopped.')
+    switch(pg, 'Hold my commands', 'ui.hold_commands', view.ui.hold_commands ~= false,
+        'While automation runs, a /ws, /ja, /ma, /ra or /item of yours (typed, a macro, or /mss from another client) '
+        .. 'sent while Sidekick is casting is held and sent the moment the cast lands, ahead of Sidekick\'s next '
+        .. 'action. Dropped after 10 s, or a weapon skill without 1000 TP or not engaged. A choice from the game\'s '
+        .. 'menus can\'t be held. Off: your commands go straight to the game.')
     subheader(pg, 'DEBUG')
     switch(pg, 'Debug mode', 'log', view.log == true,
         'Print each action Sidekick sends to chat, and why (/sk log). This session only: off at load.', act.log)
@@ -2068,6 +2085,9 @@ hud_menu = function (view, px)
         end
         if imgui.Selectable(t('Party State') .. '##sk_menu_party_state', view.ui.party_state == true) then
             act.set('ui.party_state', not view.ui.party_state)
+        end
+        if imgui.Selectable(t('Action Queue') .. '##sk_menu_queue', view.ui.queue_window == true) then
+            act.set('ui.queue_window', not view.ui.queue_window)
         end
         if imgui.Selectable(t('Other sessions\' settings (/sk alt)') .. '##sk_menu_alt', false) then command('/sk alt') end
         local th = view.themes

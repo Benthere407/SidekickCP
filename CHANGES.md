@@ -7,6 +7,12 @@ does in Sidekick.
 The goal: heal the way the external tool **CurePlease** does. Fast, Curaga-first, cures before debuff removal, and
 speed over MP when people are in trouble. Plus a few interface additions.
 
+## Versions
+
+- **3.1.5-cp2**: Learn the wait (§2.1), Hold my commands (§5.6), the Action Queue window (§5.7), saved names for
+  Tracked players (§5.8).
+- **3.1.5-cp1**: first release: everything else below.
+
 ---
 
 ## 1. Name, files and folders
@@ -16,7 +22,7 @@ speed over MP when people are in trouble. Plus a few interface additions.
 | Addon folder / main file | `addons/sidekick/Sidekick.lua` | `addons/SidekickCP/SidekickCP.lua` |
 | Load command | `/addon load sidekick` | `/addon load sidekickcp` |
 | Settings, profiles, theme, session files | `config/addons/sidekick/` | `config/addons/sidekickcp/` |
-| Version | `3.1.5` | `3.1.5-cp1` |
+| Version | `3.1.5` | `3.1.5-cp2` |
 | HUD title | Sidekick | SidekickCP |
 
 - Chat commands are unchanged (`/sk`, `/sidekick`). **Don't load Sidekick and SidekickCP together**: both answer `/sk`.
@@ -32,6 +38,12 @@ speed over MP when people are in trouble. Plus a few interface additions.
 ### 2.1 Shorter lockout between casts (`core/can.lua`)
 - `can.SPELL_THROTTLE` lowered from **3.1 s to 2.0 s**, as CurePlease releases its cast lock about 2 s after the cast
   bar fills. Sidekick sends the next spell sooner after each cast.
+- **Wait after a spell** (`heal.cast_gap`, default **2000 ms**, 1000–3500) sets that wait.
+- **Learn the wait** (`heal.learn_gap`, default **on**): the wait is tuned from packets (`core/engine.lua`, `tune`).
+  It still starts at the spell's "finished" 0x028 packet. A spell sent right at the end of the wait that the server
+  takes (its "began casting" 0x028 comes back within 1 s) shortens the wait by 0.02 s. One that doesn't lengthens it
+  by 0.25 s. The wait settles just above the server's real post-spell lockout, within 1.0–3.5 s. It starts again from the
+  slider value at each load or slider change. `/sk plan` prints the current wait, and the Heal page shows it.
 
 ### 2.2 All healing before debuff removal (`core/engine.lua`)
 - Behavior order was: urgent healing → **debuff removal** → … → efficient healing.
@@ -65,8 +77,8 @@ An area cure goes as soon as either trigger is met within one area cure's reach:
 | **Curaga members** (`heal.curaga_count`) + **Curaga under** (`heal.curaga_under`) | 3 at 75 % | this many members are at or under the % |
 
 - 0 turns a trigger off. The danger trigger is checked first.
-- **Tier**: the biggest area cure that doesn't overheal the worst member it covers (else the smallest); with Overcure,
-  the closest ready tier if the best is on recast.
+- **Tier**: of the area cures that are ready now, the biggest that doesn't overheal the worst member it covers (else
+  the smallest). It never waits on a recast, with or without Overcure.
 - **Divine Seal first** when someone the Curaga covers is under their Critical line and Divine Seal (or another boost
   for the cure) is ready.
 - **Curaga on** (`heal.curaga_target`): who it's cast on. Default **Lowest member** (the lowest on HP of those that
@@ -109,6 +121,37 @@ An area cure goes as soon as either trigger is met within one area cure's reach:
 - **Songs before heals** / **Rolls before heals**: your songs or rolls (Double-Up included) go ahead of every heal,
   the Curaga rule and Critical too. Only Light Arts / Addendum: White go before them. Off: healing first, as before.
 
+### 5.6 Hold my commands (`ui.hold_commands`, default **on**, `core/hold.lua`)
+- While automation runs, your own action commands (`/ma`, `/song`, `/nin`, `/ja`, `/pet`, `/ws`, `/ra`, `/item`),
+  whether typed, from a macro or sent by Multisend (`/mss`) from another client, fit into Sidekick's turns instead of
+  failing while it casts:
+  - Sidekick free (not casting, out of the lockout): your command goes now, and Sidekick waits its usual gap after it.
+  - Sidekick casting or in the lockout: the command is held and sent the moment the cast lands, ahead of any heal,
+    buff or removal. A newer command replaces a held one.
+  - Dropped, with a chat line, after 10 s unsent, and a weapon skill under 1000 TP or while not engaged.
+- A choice from the game's own menus (Abilities, Magic) is not a command and can't be held.
+- On the UI / Log page under AUTOMATION (Classic: right-click Start/Stop).
+
+### 5.7 Action Queue window (`ui.queue_window`, default off, `/sk queue`, `ui/queue_window.lua`)
+- A small window, in either theme, of what automation is doing:
+  - **Now**: the spell being cast (Sidekick's, with its reason, or yours), else the seconds until the next command
+    can go, or Ready.
+  - **Held**: your command held by Hold my commands, and the seconds before it's dropped. It goes ahead of Next.
+  - **Next**: what Sidekick would send next as things stand, and why. While a spell casts, what it would pick if the
+    cast landed now (shown only, never sent).
+  - The last four actions sent, with how long ago.
+- Opened from the HUD ☰ menu (Windows), the Settings sidebar's TOOLS, Classic's Start/Stop right-click menu, or
+  `/sk queue`.
+
+### 5.8 Tracked players: saved names (`ui.track_names`, `ui/track_saved.lua`)
+- On the Tracked players page (Standard theme), **SAVED NAMES**: type a player's name and **Add**. Names are kept for
+  the character until deleted, across loads.
+- Each saved name has a checkbox: ticked, that player is tracked automatically whenever they're near you and not in
+  your party or alliance (checked once a second, with a /check for their level as `/sk track` does); unticked, kept
+  but left alone. **Delete** removes the name (and stops tracking them). Each row says tracked, out of range, not near
+  you, or in your party.
+- Untracking a ticked name by hand (Untrack, `/sk untrack`) unticks it, so it isn't tracked again the moment it's seen.
+
 ---
 
 ## 6. Interface (Standard theme)
@@ -119,19 +162,19 @@ An area cure goes as soon as either trigger is met within one area cure's reach:
   (`ui.settings_w`, `ui.settings_h`).
 - **HUD menu** (☰ on the HUD title row): jump to any Settings page, Debug mode, `/sk state`, `/sk catalog`, Party State,
   the widget, `/sk alt`, and the themes.
-- **TOOLS** in the Settings sidebar (under the pages): Party State, Widget, Debug mode, Print state, Print catalog,
+- **TOOLS** in the Settings sidebar (under the pages): Party State, Action Queue, Widget, Debug mode, Print state, Print catalog,
   Other sessions.
 - **Party State window** (`ui/party_state.lua`, `ui.party_state`): Classic's party table for the Standard theme.
   Slot, name, job, HP, MP, TP, buffs (all on hover), distance and status for party, pet, alliance and tracked players.
 - **Debug** section on the UI / Log page: Debug mode switch and a Print state button.
-- **Heal page** sections: RANGE, CURAGA RULE, CURE TIERS (Overcure), EFFICIENT HEALING (Wait for Regen, Never
+- **Heal page** sections: SPEED (Wait after a spell, Learn the wait), RANGE, CURAGA RULE, CURE TIERS (Overcure), EFFICIENT HEALING (Wait for Regen, Never
   overheal), POTENCY, HEAL TARGETS, DEVOTION.
 - **Buff page**: Ignore trusts switch, and the 10-yalm note for Area buffs.
 - Tooltips updated for the alliance defaults and new options.
 
 ## 7. Interface (Classic theme)
 
-- Heal: Heal Range, Curaga Rule with Curaga in Danger / Curaga Members / Curaga (HP%) / Curaga On, Overcure, Wait for
+- Heal: Wait After a Spell (ms), Learn the Wait, Heal Range, Curaga Rule with Curaga in Danger / Curaga Members / Curaga (HP%) / Curaga On, Overcure, Wait for
   Regen, Never Overheal.
 - Party State: Ignore Trusts checkbox; updated Area-buff tooltip.
 - Wake: Wake With pick. Songs / Rolls: Songs / Rolls Before Heals.
@@ -146,16 +189,17 @@ An area cure goes as soon as either trigger is met within one area cure's reach:
 - To stay under LuaJIT's limit of 200 locals per chunk, `ui/window.lua`'s tooltip strings live in one `TIPS` table and
   the Party State window and sidebar tools are in `ui/party_state.lua`.
 - New settings, with their defaults: `heal.curaga_rule = true`, `heal.curaga_count = 3`, `heal.curaga_under = 75`,
-  `heal.curaga_danger = 2`, `heal.curaga_target = ''`, `heal.max_dist = 20`, `heal.overcure = true`,
+  `heal.curaga_danger = 2`, `heal.curaga_target = ''`, `heal.max_dist = 20`, `heal.cast_gap = 2000`,
+  `heal.learn_gap = true`, `heal.overcure = true`,
   `heal.wait_regen = false`, `heal.no_overheal = false`, `buff.self_aoe = true`, `buff.ignore_trusts = true`,
-  `wake.spell = ''`, `song.ahead = false`, `roll.ahead = false`, `ui.party_state = false`.
+  `wake.spell = ''`, `song.ahead = false`, `roll.ahead = false`, `ui.party_state = false`, `ui.hold_commands = true`, `ui.queue_window = false`, `ui.track_names = {}`.
 
 ## Files changed from Sidekick 3.1.5
 
 `SidekickCP.lua` (renamed from `Sidekick.lua`), `behaviors/buff.lua`, `behaviors/heal.lua`, `behaviors/recover.lua`,
 `behaviors/remove.lua`, `behaviors/wake.lua`, `core/can.lua`, `core/engine.lua`, `core/ja.lua`, `core/settings.lua`,
 `core/share.lua`, `core/themes.lua`, `jobs/brd.lua`, `jobs/cor.lua`, `ui/classic.lua`, `ui/kit.lua`, `ui/model.lua`,
-`ui/window.lua`, `README.md`; new: `ui/party_state.lua`, `CHANGES.md`.
+`ui/window.lua`, `README.md`; new: `core/hold.lua`, `ui/party_state.lua`, `ui/queue_window.lua`, `ui/track_saved.lua`, `CHANGES.md`.
 
 **Testing:** loaded and used in game on CatsEyeXI (WHM/DNC). Not every option has been exercised in game yet
 (BRD/COR songs and rolls before heals in particular). Upstream Sidekick's automated tests (`tests/`) are not part of

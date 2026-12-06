@@ -19,7 +19,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 addon.name    = 'SidekickCP'
 addon.author  = 'Seekey (original), Benthere407 (CP changes)'
-addon.version = '3.1.5-cp1'
+addon.version = '3.1.5-cp2'
 addon.desc    = 'Support Job Automation Framework, with CurePlease-style healing'
 addon.link    = 'https://github.com/Benthere407/SidekickCP'
 
@@ -31,6 +31,8 @@ local catalog = require('core.catalog')
 local engine = require('core.engine')
 local follow = require('behaviors.follow')
 local game = require('core.game')
+local hold = require('core.hold')
+local queue_window = require('ui.queue_window')
 local knowledge = require('core.knowledge')
 local lang = require('core.lang')
 local observed = require('core.observed')
@@ -251,10 +253,33 @@ local function tick(g)
     if off then
         AshitaCore:GetPacketManager():AddOutgoingPacket(0xF1, { 0xF1, 0x04, 0x00, 0x00, off % 256, math.floor(off / 256), 0x00, 0x00 })
     end
-    local act = (status.running or cor.pending(mem) or cfg.follow.on) and engine.ready(g, mem)
-    if not (act or status.open or status.settings or cfg.ui.widget) then return end
+    -- A command of yours held while Sidekick was busy (core/hold.lua) goes first, once the server will take it.
+    if hold.held() then
+        local cmd, said = hold.expire(g.now), nil
+        if cmd then printf('%s', cmd) end
+        if hold.held() and not g.casting and engine.ready(g, mem, cfg) then
+            cmd, said = hold.take(g)
+            if said then printf('%s', said) end
+            if cmd then
+                hold.mine(cmd, g.now)
+                AshitaCore:GetChatManager():QueueCommand(0, cmd)
+                mem.sent_at = g.now
+                return
+            end
+        end
+    end
+    local act = (status.running or cor.pending(mem) or cfg.follow.on) and engine.ready(g, mem, cfg)
+    if not (act or status.open or status.settings or cfg.ui.widget or cfg.ui.queue_window) then return end
     local intent, why = engine.decide(g, cat.list, cfg, mem)
     status.intent, status.why = intent and entry(intent, g), why
+    -- The Action Queue window, while you cast: what Sidekick would pick were the cast done now (shown, never sent).
+    status.after = nil
+    if why == 'casting' and cfg.ui.queue_window then
+        local gathering, waiting = mem.gather, mem.waiting  -- the real decision's: a preview asks no one to gather
+        local after = engine.decide(util.overlay(g, { casting = false }), cat.list, cfg, mem)
+        status.after = after and entry(after, g)
+        mem.gather, mem.waiting = gathering, waiting
+    end
     local gather = status.running and engine.gather(g, cfg, mem)
     if gather then AshitaCore:GetChatManager():QueueCommand(1, gather) end
     if not act then return end
@@ -264,6 +289,7 @@ local function tick(g)
         e = intent and entry(intent, g)
     end
     if not intent then return end
+    hold.mine(e.command, g.now)
     AshitaCore:GetChatManager():QueueCommand(0, e.command)
     if e.english and not warned_english[e.action] then
         warned_english[e.action] = true
@@ -344,7 +370,8 @@ local function show_plan(g)
     else
         printf('Nothing to do now: %s.', sentence(why))
     end
-    if not engine.ready(g, mem) then printf('(still inside the post-action lockout)') end
+    if not engine.ready(g, mem, cfg) then printf('(still inside the post-action lockout)') end
+    printf('Wait after a spell: %.2f s%s', can.SPELL_THROTTLE, cfg.heal.learn_gap == false and '' or ' (learned)')
 end
 
 -- The tracked player named `name` (any case), else nil.
@@ -584,14 +611,38 @@ local function alt_command(args, me)
     if not shown then status.failed = nil end
 end
 
--- The UI's Untrack buttons, and /sk untrack <name>.
-local function untrack(name)
+-- The UI's Untrack buttons, and /sk untrack <name>. A saved name untracked by hand is unticked, so it isn't tracked
+-- again the moment it's seen (ui.track_names). `quiet`: the saved list's own untick or delete, said only if tracked.
+local function untrack(name, quiet)
+    local names = cfg and cfg.ui.track_names
+    if not quiet and names then
+        local unticked = false
+        for n, on in pairs(names) do if on and n:lower() == name:lower() then names[n], unticked = false, true end end
+        if unticked then settings.save() end
+    end
     local t = tracked.remove(name)
-    if not t then printf('Not tracking "%s".', name)
+    if not t then if not quiet then printf('Not tracking "%s".', name) end
     elseif t.auto then printf('Stopped tracking %s (from %s\'s session) until /sk track %s.', t.name, t.auto, t.name)
     else printf('Stopped tracking %s.', t.name) end
 end
 local tracking = { add = track, remove = untrack }
+
+-- Tracked players' saved names (ui.track_names): each ticked one tracked once they're near you and not in your party or
+-- alliance, looked for every AUTO_TRACK seconds. As /sk track: a /check asks their level.
+local AUTO_TRACK = 1
+local function auto_track(g)
+    local names = cfg and cfg.ui.track_names
+    if not names or g.loading or g.now - (mem.auto_track_at or -math.huge) < AUTO_TRACK then return end
+    mem.auto_track_at = g.now
+    for name, on in pairs(names) do
+        local p = on and game.find_player(name)
+        if p and not tracked.find(p.sid) then
+            local joined = false
+            for _, u in ipairs(g.units) do joined = joined or u.sid == p.sid end
+            if not joined then track(p.name) end
+        end
+    end
+end
 
 -- Settings the UI changed, saved once no widget is held: a dragged slider saves when let go.
 local unsaved = false
@@ -782,6 +833,7 @@ ashita.events.register('d3d_present', 'sidekick_present', function ()
     local g, fresh = refresh(os.clock())
     if fresh then
         stale()
+        auto_track(g)
         tick(g)
         status.sessions = share.tick(g, g.now, status, shared)
         status.views = share.views
@@ -794,6 +846,18 @@ ashita.events.register('d3d_present', 'sidekick_present', function ()
     settings_were = status.settings
     -- Each window apart from the others; while zoning, all but the HUD, from the last view of the party.
     if any_window() and (good or not g.loading) then draw(g) end
+    -- The Action Queue window (ui/queue_window.lua), in any theme.
+    if cfg and cfg.ui.queue_window and not g.loading and not status.failed then
+        local qerr = queue_window.render({
+            running = status.running, halted = status.running and model.halted(g) or nil, casting = g.casting,
+            landing = model.landing(status, g), wait = engine.wait_left(g, mem), held = hold.peek(g.now),
+            intent = status.intent, why = status.why, after = status.after, sent = status.sent, now = g.now,
+        }, function () cfg.ui.queue_window = false; unsaved = true end)
+        if qerr then
+            cfg.ui.queue_window, unsaved = false, true
+            say(chat.error, 'Action Queue window closed on an error (/sk queue opens it again): %s', tostring(qerr))
+        end
+    end
     -- Always load stopped off: automation's state kept as it changes (a command, a click, another session, a zone), for
     -- the next load to start as it was left.
     if cfg and cfg.ui.load_stopped == false and cfg.ui.running ~= status.running then
@@ -821,7 +885,7 @@ ashita.events.register('packet_in', 'sidekick_packet_in', function (e)
 end)
 
 local HELP = '/sk (or /sidekick) opens or closes Sidekick Settings. Commands: hud, alt [name|all], alt start|stop [name|all], widget, '
-    .. 'start [name|all], stop [name|all], toggle, plan, state, '
+    .. 'queue, start [name|all], stop [name|all], toggle, plan, state, '
     .. 'buff [name] [me p1..p5 b0..c5 <tracked>|off], focus <name|off>, devotion <name|off>, follow [name|on|off], rest [on|off], '
     .. 'track [name], untrack <name|all>, profile [name|default], afk [on|off|minutes], theme [name], catalog [unknown], '
     .. 'log, help. A Phantom Roll\'s name (Bolter\'s Roll) rolls it now, then Double-Ups at Lowest'
@@ -886,6 +950,11 @@ local COMMANDS = {
         cfg.ui.widget, status.failed = not cfg.ui.widget, nil
         settings.save()
         printf('Widget %s.', word(cfg.ui.widget and 'on' or 'off'))
+    end,
+    queue = function ()
+        cfg.ui.queue_window = not cfg.ui.queue_window
+        settings.save()
+        printf('Action Queue window %s.', word(cfg.ui.queue_window and 'on' or 'off'))
     end,
     start = function (args, g) run_command(g.me.name, true, args[3]) end,
     stop = function (args, g) run_command(g.me.name, false, args[3]) end,
@@ -979,7 +1048,24 @@ local PREFIXES = { ['/sk'] = true, ['/sidekick'] = true }
 -- v2's names for the commands v3 renamed, so v2's macros still work. Help lists only v3's.
 local V2_NAMES = { config = '', panel = 'hud', addtarget = 'track', removetarget = 'untrack', debug = 'log' }
 
+-- Your own /ws, /ja, /ma... while automation runs (ui.hold_commands): through now when the server will take it,
+-- Sidekick waiting its gap after it; else held, and sent ahead of Sidekick's next action (core/hold.lua).
+local function hold_command(e, kind)
+    if not (status.running and cfg and cfg.ui.hold_commands ~= false) then return end
+    local g = refresh(os.clock())
+    if g.loading then return end
+    if not g.casting and engine.ready(g, mem, cfg) then
+        mem.sent_at = g.now
+        return
+    end
+    e.blocked = true
+    hold.put(e.command, kind, g.now)
+    printf('Holding until the cast lands: %s', e.command)
+end
+
 ashita.events.register('command', 'sidekick_command', function (e)
+    local kind = hold.kind(e.command, os.clock())
+    if kind then return hold_command(e, kind) end
     local args = e.command:args()
     if #args == 0 or not PREFIXES[args[1]:lower()] then return end
     e.blocked = true

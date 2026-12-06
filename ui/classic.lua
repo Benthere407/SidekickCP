@@ -1003,6 +1003,12 @@ local function heal_body(c)
     slider(c, 'Danger (HP%)', 'heal.danger', h.danger, TIP.danger_hp)
     slider(c, 'Critical (HP%)', 'heal.critical', h.critical, TIP.critical_hp)
     if h.threshold <= h.danger and not h.no_efficient then colored(YELLOW, 'Group is at or under Danger: no efficient heals, only danger ones.') end
+    slider(c, 'Wait After a Spell (ms)', 'heal.cast_gap', h.cast_gap or 2000,
+        'How long after a spell lands before the next.\nLearned from packets while Learn the Wait is on.')
+    local lg_changed, lg_on = check('Learn the Wait##sk_heal_learn_gap', h.learn_gap ~= false)
+    if lg_changed then c.act.set('heal.learn_gap', lg_on) end
+    tip('Shortened while the server takes spells sent\nat the end of the wait, lengthened when not.\nNow: '
+        .. tostring(h.gap_now or '?') .. ' ms')
     slider(c, 'Heal Range (yalms)', 'heal.max_dist', h.max_dist or 20,
         'Members farther than this are never healed\nor cast on. 0: no limit.', 0, 30)
     local changed, on = check('Curaga Rule##sk_heal_curaga_rule', h.curaga_rule ~= false)
@@ -1524,6 +1530,12 @@ local function run_menu(c)
     changed, on = check('Stop after zone##sk_zone_stop', c.ui.zone_stop == true)
     if changed then c.mine.set('ui.zone_stop', on) end
     tip('Stop automation whenever you change zones,\nlogging in and out too.')
+    changed, on = check('Action Queue window##sk_queue_window', c.ui.queue_window == true)
+    if changed then c.mine.set('ui.queue_window', on) end
+    tip('Casting now, your held command, and\nwhat Sidekick will do next (/sk queue).')
+    changed, on = check('Hold my commands##sk_hold_commands', c.ui.hold_commands ~= false)
+    if changed then c.mine.set('ui.hold_commands', on) end
+    tip('Your /ws, /ja, /ma... (typed, macro, /mss)\nsent while casting: held and sent the moment\nthe cast lands. Dropped after 10 s.')
     end_popup()
 end
 

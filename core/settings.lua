@@ -45,6 +45,8 @@ local DEFAULTS = {
              regen_potency = 0,                    -- +HP per Regen tick from gear
              curaga_rule = true, curaga_count = 3, curaga_under = 75, curaga_danger = 2,
              max_dist = 20,       -- members farther than this many yalms are never healed (0: no limit)
+             cast_gap = 2000,     -- ms after a spell lands before the next (can.SPELL_THROTTLE)
+             learn_gap = true,    -- ...learned from packets: shortened while the server takes spells, lengthened if not
              curaga_target = '',  -- the Curaga rule's cure goes on this member ('' : the lowest of those it's for)
              wait_regen = false, no_overheal = false, overcure = true,
              reserve = false },  -- SCH: buff rows leave the last stratagem charge for healing (as v2's, opt-in)
@@ -96,6 +98,9 @@ local DEFAULTS = {
            widget_size = 16,  -- its text and icons' height, in pixels
            list_rows = 8,  -- the most choices a drop-down's list shows before it scrolls (kit.LIST_ROWS.default)
            zone_stop = false,  -- After zone stop: automation stops as you zone (v2's Stop after zone)
+           track_names = {},  -- Tracked players' saved names: [Name] = tracked when near (ui/track_saved.lua)
+           queue_window = false,  -- the Action Queue window: casting, held, next (ui/queue_window.lua, /sk queue)
+           hold_commands = true,  -- your /ws, /ja, /ma... while it casts: held, sent next (core/hold.lua, SidekickCP)
            load_stopped = true,  -- Always load stopped: off, a load starts automation as it was left (v2's Load stopped)
            running = false,  -- ...as it was left: kept by Sidekick.lua while load_stopped is off
            japanese = false },  -- send spell, ability and item names in Japanese
