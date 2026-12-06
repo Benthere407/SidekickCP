@@ -36,6 +36,33 @@ function blu.extended(d)
     if #d >= SET + blu.SLOTS then blu.slots({ d:byte(SET + 1, SET + blu.SLOTS) }) end
 end
 
+-- The set as the client holds it, for a load mid-session (SidekickCP): no 0x044 comes until you zone or change a
+-- spell. Read as the blusets addon does: the inventory structure's BLU block (a pattern finds its offset), 20 slot
+-- bytes at +0x04 for BLU main, +0xA0 for BLU sub. False when it can't be read or every slot reads empty (taken as
+-- not loaded yet: the packet still decides).
+local offset  -- the block's offset in the inventory structure (a uint32_t*), false when the pattern isn't found
+function blu.from_memory(main)
+    local ok, read = pcall(function ()
+        local ffi = require('ffi')
+        if offset == nil then
+            local at = ashita.memory.find('FFXiMain.dll', 0, 'C1E1032BC8B0018D????????????B9????????F3A55F5E5B', 10, 0)
+            offset = at ~= 0 and ffi.cast('uint32_t*', at) or false
+        end
+        if not offset then return false end
+        local ptr = ashita.memory.read_uint32(AshitaCore:GetPointerManager():Get('inventory'))
+        if ptr == 0 then return false end
+        ptr = ashita.memory.read_uint32(ptr)
+        if ptr == 0 then return false end
+        local bytes = ashita.memory.read_array(ptr + offset[0] + (main and 0x04 or 0xA0), blu.SLOTS)
+        local any = false
+        for _, b in ipairs(bytes or {}) do any = any or b ~= 0 end
+        if not any then return false end
+        blu.slots(bytes)
+        return true
+    end)
+    return ok and read == true
+end
+
 -- The set spells by id, nil until the server has said; and a count that changes with each.
 function blu.set() return set end
 function blu.version() return version end

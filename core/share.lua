@@ -144,6 +144,10 @@ function share.encode(members, running, heartbeat, extra)
     end
     if extra.profiles then lines[#lines + 1] = 'profiles ' .. share.pack(extra.profiles) end
     if extra.halted then lines[#lines + 1] = 'halted ' .. share.pack(extra.halted) end
+    if extra.queue then  -- SidekickCP's Action Queue (ui/queue_window.lua); an older session skips the line
+        local packed = share.pack(extra.queue)
+        if packed then lines[#lines + 1] = 'queue ' .. packed end
+    end
     for _, name in ipairs(sorted_keys(extra.watch)) do lines[#lines + 1] = 'watch ' .. name end
     for _, c in ipairs(extra.calls or {}) do
         lines[#lines + 1] = ('do %s %d %d %s'):format(c.to, c.epoch, c.n, share.pack(c.call))
@@ -193,6 +197,7 @@ function share.decode(text)
         local pet = { line:match('^pet (%d+) (%d+) (%d+) ([01]) (.+)$') }
         local listed = line:match('^profiles (.+)$')
         local held = line:match('^halted (.+)$')
+        local queued = line:match('^queue (.+)$')
         local watch = line:match('^watch (%S+)$')
         local to, to_epoch, n, call = line:match('^do (%S+) (%d+) (%d+) (.+)$')
         local from, from_epoch, acked = line:match('^ack (%S+) (%d+) (%d+)$')
@@ -209,6 +214,9 @@ function share.decode(text)
                       name = pet[5] }
         elseif listed then
             s.profiles = profile_list(share.unpack(listed))
+        elseif queued then
+            queued = share.unpack(queued)
+            s.queue = type(queued) == 'table' and queued or nil
         elseif held then
             held = share.unpack(held)
             s.halted = type(held) == 'string' and held or nil
@@ -570,7 +578,8 @@ function share.tick(g, clock, status, hooks)
     local text = share.encode(roster, status.running, os.time(),
         { epoch = share.epoch, act = act, pet = pet,
           profiles = hooks.profiles and hooks.profiles() or nil,
-          halted = hooks.halted and hooks.halted() or nil, watch = watch, calls = pending, acks = acks })
+          halted = hooks.halted and hooks.halted() or nil, watch = watch, calls = pending, acks = acks,
+          queue = hooks.queue and hooks.queue() or nil })
     acted = packed  -- one that fails to write goes at the next tick, not at every read until it's written
     if text == written or write(path(me), text) then mine, written = me, text end
     local watched, called = share.watched(live, me)

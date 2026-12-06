@@ -37,7 +37,9 @@ Heals, cures, buffs, raises and recovers for you, your party, your alliance and 
 - **Learn the wait**: the gap after each spell is tuned from packets, down toward the server's real limit.
 - **Hold my commands**: your own `/ma`, `/ja`, `/ws`... (typed, macro or `/mss`) sent while it casts are held and
   sent the moment the cast lands, ahead of its next action.
-- **Action Queue window** (`/sk queue`): what it's casting, your held command, and what it will do next.
+- **Action Queue window** (`/sk queue`): what it's casting, your held command, and what it will do next, for you and
+  each other SidekickCP client on the PC.
+- **BLU**: the spell set is read at load (blue magic and the Heal page survive a reload); Exuviation added.
 - **Tracked players**: a saved list of names, each tracked automatically when near you while ticked.
 
 Full details: [CHANGES.md](CHANGES.md).

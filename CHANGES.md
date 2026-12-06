@@ -9,6 +9,8 @@ speed over MP when people are in trouble. Plus a few interface additions.
 
 ## Versions
 
+- **3.1.5-cp3**: Action Queue in Sidekick Settings' look, with a section per SidekickCP session (§5.7); BLU set read
+  at load, so a reload keeps your blue magic and the Heal page (§5.9); Exuviation (§5.10).
 - **3.1.5-cp2**: Learn the wait (§2.1), Hold my commands (§5.6), the Action Queue window (§5.7), saved names for
   Tracked players (§5.8).
 - **3.1.5-cp1**: first release: everything else below.
@@ -22,7 +24,7 @@ speed over MP when people are in trouble. Plus a few interface additions.
 | Addon folder / main file | `addons/sidekick/Sidekick.lua` | `addons/SidekickCP/SidekickCP.lua` |
 | Load command | `/addon load sidekick` | `/addon load sidekickcp` |
 | Settings, profiles, theme, session files | `config/addons/sidekick/` | `config/addons/sidekickcp/` |
-| Version | `3.1.5` | `3.1.5-cp2` |
+| Version | `3.1.5` | `3.1.5-cp3` |
 | HUD title | Sidekick | SidekickCP |
 
 - Chat commands are unchanged (`/sk`, `/sidekick`). **Don't load Sidekick and SidekickCP together**: both answer `/sk`.
@@ -133,13 +135,15 @@ An area cure goes as soon as either trigger is met within one area cure's reach:
 - On the UI / Log page under AUTOMATION (Classic: right-click Start/Stop).
 
 ### 5.7 Action Queue window (`ui.queue_window`, default off, `/sk queue`, `ui/queue_window.lua`)
-- A small window, in either theme, of what automation is doing:
+- A small window, in either theme, drawn in Sidekick Settings' fonts, colours and section headers. One section per
+  character: yours first, then each other SidekickCP session on this PC (published in its session file, `queue`
+  line, about once a second; sessions on cp1 or upstream Sidekick don't publish one). Each section shows:
   - **Now**: the spell being cast (Sidekick's, with its reason, or yours), else the seconds until the next command
     can go, or Ready.
   - **Held**: your command held by Hold my commands, and the seconds before it's dropped. It goes ahead of Next.
   - **Next**: what Sidekick would send next as things stand, and why. While a spell casts, what it would pick if the
     cast landed now (shown only, never sent).
-  - The last four actions sent, with how long ago.
+  - Yours only: the last four actions sent, with how long ago.
 - Opened from the HUD ☰ menu (Windows), the Settings sidebar's TOOLS, Classic's Start/Stop right-click menu, or
   `/sk queue`.
 
@@ -151,6 +155,17 @@ An area cure goes as soon as either trigger is met within one area cure's reach:
   but left alone. **Delete** removes the name (and stops tracking them). Each row says tracked, out of range, not near
   you, or in your party.
 - Untracking a ticked name by hand (Untrack, `/sk untrack`) unticks it, so it isn't tracked again the moment it's seen.
+
+### 5.9 BLU set read at load (`jobs/blu.lua`)
+- Sidekick 3.1.5 knows your blue magic set only from the server's 0x044 packet, sent when you zone or change a spell.
+  Loaded or reloaded mid-session, it listed no set blue magic (only the Unbridled spells) until then, so a BLU had no
+  Heal page even with Magic Fruit or Pollen set. SidekickCP reads the set from the client's memory at load, as the
+  blusets addon does; the packet still updates it after.
+
+### 5.10 Exuviation (BLU) (`core/knowledge.lua`)
+- Added beside Sidekick 3.1.5's Pollen, Healing Breeze, Wild Carrot, Magic Fruit and Plenilune Embrace:
+  **Exuviation** (on you: ~85 HP, under Heal, and one ailment Erase removes, under Remove). Shown only while learned
+  and set. White Wind, Restoral and Regeneration are left out: CatsEyeXI doesn't have them.
 
 ---
 

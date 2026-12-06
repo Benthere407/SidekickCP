@@ -19,7 +19,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 addon.name    = 'SidekickCP'
 addon.author  = 'Seekey (original), Benthere407 (CP changes)'
-addon.version = '3.1.5-cp2'
+addon.version = '3.1.5-cp3'
 addon.desc    = 'Support Job Automation Framework, with CurePlease-style healing'
 addon.link    = 'https://github.com/Benthere407/SidekickCP'
 
@@ -33,6 +33,7 @@ local follow = require('behaviors.follow')
 local game = require('core.game')
 local hold = require('core.hold')
 local queue_window = require('ui.queue_window')
+local kit = require('ui.kit')
 local knowledge = require('core.knowledge')
 local lang = require('core.lang')
 local observed = require('core.observed')
@@ -89,6 +90,11 @@ local function current_catalog(force)
     if force or key ~= cat.key then
         cat.key, cat.by_spell, cat.removers = key, {}, {}
         local blue = p:GetMainJob() == blu.JOB or p:GetSubJob() == blu.JOB
+        -- Loaded mid-session: the set read from the client's memory (jobs/blu.lua), else wait for the server's packet.
+        if blue and not blu.set() and blu.from_memory(p:GetMainJob() == blu.JOB) then
+            key = key:gsub('/%d+/(%d+)$', '/' .. blu.version() .. '/%1')
+            cat.key = key
+        end
         if blue and not blu.set() and not said_unset then
             said_unset = true
             printf('No blue magic until the server sends your set spells: it does when you zone or change one.')
@@ -269,12 +275,13 @@ local function tick(g)
         end
     end
     local act = (status.running or cor.pending(mem) or cfg.follow.on) and engine.ready(g, mem, cfg)
-    if not (act or status.open or status.settings or cfg.ui.widget or cfg.ui.queue_window) then return end
+    -- Running, the decision is kept up for the Action Queue, here and in the other sessions' (core/share.lua: queue).
+    if not (act or status.running or status.open or status.settings or cfg.ui.widget or cfg.ui.queue_window) then return end
     local intent, why = engine.decide(g, cat.list, cfg, mem)
     status.intent, status.why = intent and entry(intent, g), why
     -- The Action Queue window, while you cast: what Sidekick would pick were the cast done now (shown, never sent).
     status.after = nil
-    if why == 'casting' and cfg.ui.queue_window then
+    if why == 'casting' and (cfg.ui.queue_window or status.running) then
         local gathering, waiting = mem.gather, mem.waiting  -- the real decision's: a preview asks no one to gather
         local after = engine.decide(util.overlay(g, { casting = false }), cat.list, cfg, mem)
         status.after = after and entry(after, g)
@@ -825,6 +832,13 @@ local shared = {
     end,
     -- What holds your automation while it runs (zoning too): the other sessions' widgets turn its pill blue.
     halted = function () return status.running and model.halted(snap) or nil end,
+    -- Your Action Queue (ui/queue_window.lua), without the sent list: the other sessions' windows show it.
+    queue = function ()
+        if snap.loading or not cfg then return nil end
+        local d = queue_window.state(snap, { status = status, hold = hold, engine = engine, model = model, mem = mem })
+        d.sent = nil
+        return d
+    end,
 }
 
 local settings_were = false  -- Sidekick Settings were shown last frame: opening them looks at ui/ again
@@ -848,11 +862,15 @@ ashita.events.register('d3d_present', 'sidekick_present', function ()
     if any_window() and (good or not g.loading) then draw(g) end
     -- The Action Queue window (ui/queue_window.lua), in any theme.
     if cfg and cfg.ui.queue_window and not g.loading and not status.failed then
-        local qerr = queue_window.render({
-            running = status.running, halted = status.running and model.halted(g) or nil, casting = g.casting,
-            landing = model.landing(status, g), wait = engine.wait_left(g, mem), held = hold.peek(g.now),
-            intent = status.intent, why = status.why, after = status.after, sent = status.sent, now = g.now,
-        }, function () cfg.ui.queue_window = false; unsaved = true end)
+        -- Sidekick Settings' fonts and scale: kit.frame, unless the Standard theme's windows took it up this frame.
+        if not (any_window() and theme.key == themes.STANDARD) then
+            kit.frame(util.clamp(math.floor(tonumber(cfg.ui.scale) or 100), 50, 200) / 100, cfg.ui.japanese == true)
+        end
+        local others = {}
+        for name, s in pairs(status.sessions or {}) do others[name] = s.queue end
+        local qerr = queue_window.render(
+            queue_window.state(g, { status = status, hold = hold, engine = engine, model = model, mem = mem }),
+            others, function () cfg.ui.queue_window = false; unsaved = true end)
         if qerr then
             cfg.ui.queue_window, unsaved = false, true
             say(chat.error, 'Action Queue window closed on an error (/sk queue opens it again): %s', tostring(qerr))

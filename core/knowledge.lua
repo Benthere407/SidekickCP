@@ -162,6 +162,11 @@ local K = {
     ['Pollen']            = { role = 'heal', potency = { 30 } },
     ['Magic Fruit']       = { role = 'heal', wakes = true, potency = { 300 } },
     ['Plenilune Embrace'] = { role = 'heal', wakes = true, potency = { 650 } },
+    -- Exuviation (SidekickCP; BG-Wiki's figures): on you, ~85 HP and one ailment Erase would take off.
+    ['Exuviation'] = {
+        { role = 'heal', potency = { 85 } },
+        { role = 'remove', removes = ERASABLE },
+    },
     -- Vivacious Pulse, Chakra, Mending Halation (LSB's scripts): no gear or x1.25 on them.
     -- Pulse: 10 + Divine skill / 2, + half the matching stat per rune up (Tenebrae none): a RUN 75's
     -- ~230 skill and two runes on ~60.
