@@ -9,6 +9,8 @@ speed over MP when people are in trouble. Plus a few interface additions.
 
 ## Versions
 
+- **3.1.5-cp4**: Doom and Curse first (§5.11); the Action Queue window gets a scale box and a resize triangle,
+  tighter spacing, and narrows further, the scale box moving under the title (§5.7).
 - **3.1.5-cp3**: Action Queue in Sidekick Settings' look, with a section per SidekickCP session (§5.7); BLU set read
   at load, so a reload keeps your blue magic and the Heal page (§5.9); Exuviation (§5.10).
 - **3.1.5-cp2**: Learn the wait (§2.1), Hold my commands (§5.6), the Action Queue window (§5.7), saved names for
@@ -24,7 +26,7 @@ speed over MP when people are in trouble. Plus a few interface additions.
 | Addon folder / main file | `addons/sidekick/Sidekick.lua` | `addons/SidekickCP/SidekickCP.lua` |
 | Load command | `/addon load sidekick` | `/addon load sidekickcp` |
 | Settings, profiles, theme, session files | `config/addons/sidekick/` | `config/addons/sidekickcp/` |
-| Version | `3.1.5` | `3.1.5-cp3` |
+| Version | `3.1.5` | `3.1.5-cp4` |
 | HUD title | Sidekick | SidekickCP |
 
 - Chat commands are unchanged (`/sk`, `/sidekick`). **Don't load Sidekick and SidekickCP together**: both answer `/sk`.
@@ -146,6 +148,8 @@ An area cure goes as soon as either trigger is met within one area cure's reach:
   - Yours only: the last four actions sent, with how long ago.
 - Opened from the HUD ☰ menu (Windows), the Settings sidebar's TOOLS, Classic's Start/Stop right-click menu, or
   `/sk queue`.
+- Its own scale, `< 100% >` in its header (50–200 %, 5 % steps, click the value to type one; `ui.queue_scale`), and a
+  resize triangle in the bottom-right corner (`ui.queue_w`, `ui.queue_h`; until dragged it fits its content).
 
 ### 5.8 Tracked players: saved names (`ui.track_names`, `ui/track_saved.lua`)
 - On the Tracked players page (Standard theme), **SAVED NAMES**: type a player's name and **Add**. Names are kept for
@@ -166,6 +170,12 @@ An area cure goes as soon as either trigger is met within one area cure's reach:
 - Added beside Sidekick 3.1.5's Pollen, Healing Breeze, Wild Carrot, Magic Fruit and Plenilune Embrace:
   **Exuviation** (on you: ~85 HP, under Heal, and one ailment Erase removes, under Remove). Shown only while learned
   and set. White Wind, Restoral and Regeneration are left out: CatsEyeXI doesn't have them.
+
+### 5.11 Doom and Curse first (`behaviors/remove.lua`, `core/engine.lua`)
+- **Doom and Curse first** (`remove.doom_first`, off by default; a switch at the top of Debuff removal, a checkbox
+  under Removal Targets in Classic). On: Doom on anyone, then Curse, Curse II or Bane, is taken off ahead of
+  efficient healing; only critical and danger cures go before it. Off: as 3.1.5, every cure goes first and removal
+  goes member by member. Your debuff picks and Removal Targets still apply.
 
 ---
 
@@ -207,7 +217,7 @@ An area cure goes as soon as either trigger is met within one area cure's reach:
   `heal.curaga_danger = 2`, `heal.curaga_target = ''`, `heal.max_dist = 20`, `heal.cast_gap = 2000`,
   `heal.learn_gap = true`, `heal.overcure = true`,
   `heal.wait_regen = false`, `heal.no_overheal = false`, `buff.self_aoe = true`, `buff.ignore_trusts = true`,
-  `wake.spell = ''`, `song.ahead = false`, `roll.ahead = false`, `ui.party_state = false`, `ui.hold_commands = true`, `ui.queue_window = false`, `ui.track_names = {}`.
+  `wake.spell = ''`, `song.ahead = false`, `roll.ahead = false`, `ui.party_state = false`, `ui.hold_commands = true`, `ui.queue_window = false`, `ui.queue_scale = 100`, `ui.queue_w = 0`, `ui.queue_h = 0`, `ui.track_names = {}`.
 
 ## Files changed from Sidekick 3.1.5
 

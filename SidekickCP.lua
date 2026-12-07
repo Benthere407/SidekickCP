@@ -19,7 +19,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 addon.name    = 'SidekickCP'
 addon.author  = 'Seekey (original), Benthere407 (CP changes)'
-addon.version = '3.1.5-cp3'
+addon.version = '3.1.5-cp4'
 addon.desc    = 'Support Job Automation Framework, with CurePlease-style healing'
 addon.link    = 'https://github.com/Benthere407/SidekickCP'
 
@@ -870,7 +870,7 @@ ashita.events.register('d3d_present', 'sidekick_present', function ()
         for name, s in pairs(status.sessions or {}) do others[name] = s.queue end
         local qerr = queue_window.render(
             queue_window.state(g, { status = status, hold = hold, engine = engine, model = model, mem = mem }),
-            others, function () cfg.ui.queue_window = false; unsaved = true end)
+            others, function () cfg.ui.queue_window = false; unsaved = true end, cfg.ui, function () unsaved = true end)
         if qerr then
             cfg.ui.queue_window, unsaved = false, true
             say(chat.error, 'Action Queue window closed on an error (/sk queue opens it again): %s', tostring(qerr))

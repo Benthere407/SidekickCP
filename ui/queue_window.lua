@@ -12,13 +12,31 @@
 
 local imgui = require('imgui')
 local kit = require('ui.kit')
+local util = require('core.util')
 
 local M = {}
-local P, S = kit.P, kit.S
+local P = kit.P
+-- This window's own scale (ui.queue_scale, 50-200%) on top of Sidekick Settings' (kit.scale): set each frame.
+local qs = 1
+local function S(n) return util.round(n * kit.scale * qs) end
+local function two(a, b)
+    if type(a) == 'table' or type(a) == 'userdata' then return a.x or a[1], a.y or a[2] end
+    return a, b
+end
+local MIN_W, MIN_H = 170, 120  -- the smallest it may be dragged, unscaled
 local SENT_SHOWN = 4
-local W = 420            -- the window's width, unscaled
-local PAD, ROW, SUB, HEAD, SENT = 16, 26, 34, 44, 21  -- unscaled: padding and each line's height
-local LABEL_W = 58
+local W = 320            -- the window's width until dragged, unscaled
+local PAD, ROW, SUB, HEAD, SENT = 10, 20, 26, 34, 17  -- unscaled: padding and each line's height
+local STACK = 28         -- the header's second line, for the scale box, when the window's too narrow for one line
+local LABEL_W = 42
+local STEP_W, CLOSE_W, GAP = 96, 22, 8  -- the scale box's width, close's, and the gap beside each
+local TITLE = 'Action Queue'
+
+-- Whether the scale box goes under the title: the window `w` wide (scaled) can't fit title, box and close on one line.
+local function stacked(w)
+    local tw = kit.measure(TITLE, kit.fonts.semi, S(kit.BODY + 1))
+    return w < tw + S(PAD * 2 + GAP * 2 + STEP_W + CLOSE_W)
+end
 
 -- What section `name` shows, from the snapshot and status: { name, running, halted, now = { text, why, tone },
 -- held = { text, left } or nil, next = { text, why } or nil, idle (why nothing is next), sent = { { text, ago } } }.
@@ -60,7 +78,7 @@ end
 local function lines_of(d, mine)
     local out = {}
     local function add(l) out[#out + 1] = l end
-    add({ kind = 'sub', h = SUB, text = tostring(d.name or '?') .. (mine and '  (you)' or '') })
+    add({ kind = 'sub', h = SUB, text = tostring(d.name or '?') .. (mine and ' (you)' or '') })
     if not d.running then add({ kind = 'note', h = ROW, text = 'Stopped: what it would do if started', color = P.dim })
     elseif d.halted then add({ kind = 'note', h = ROW, text = 'Paused: ' .. tostring(d.halted), color = P.amber }) end
     local now = type(d.now) == 'table' and d.now or { text = '?' }
@@ -74,27 +92,57 @@ local function lines_of(d, mine)
     add({ kind = 'row', h = ROW, label = 'Next', text = nxt and nxt.text or tostring(d.idle or 'nothing to do'),
           why = nxt and nxt.why or nil, color = nxt and P.text or P.faint })
     if mine and type(d.sent) == 'table' and d.sent[1] then
-        add({ kind = 'gap', h = 6 })
+        add({ kind = 'gap', h = 4 })
         for _, s in ipairs(d.sent) do add({ kind = 'sent', h = SENT, text = s.text, ago = s.ago }) end
     end
     return out
 end
 
-local COLOURS = { { ImGuiCol_WindowBg, kit.rgba(P.bg, 0.96) }, { ImGuiCol_Border, kit.rgba(P.border) } }
-local FLAGS = (ImGuiWindowFlags_NoTitleBar or 0) + (ImGuiWindowFlags_NoResize or 0) + (ImGuiWindowFlags_NoScrollbar or 0)
+-- ImGui's own resize grip stays unseen: the triangle is drawn over it.
+local COLOURS = { { ImGuiCol_WindowBg, kit.rgba(P.bg, 0.96) }, { ImGuiCol_Border, kit.rgba(P.border) },
+                  { ImGuiCol_ResizeGrip, { 0, 0, 0, 0 } }, { ImGuiCol_ResizeGripHovered, { 0, 0, 0, 0 } },
+                  { ImGuiCol_ResizeGripActive, { 0, 0, 0, 0 } } }
+local FLAGS = (ImGuiWindowFlags_NoTitleBar or 0) + (ImGuiWindowFlags_NoScrollbar or 0)
     + (ImGuiWindowFlags_NoCollapse or 0) + (ImGuiWindowFlags_NoScrollWithMouse or 0)
 
-local function draw(dl, x0, y0, w, sections)
+local rescale  -- a scale picked this frame, for render to keep
+
+local function draw(dl, x0, y0, w, sections, stack)
     local lx, right = x0 + S(PAD), x0 + w - S(PAD)
     local body, small = S(kit.BODY), S(kit.SMALL)
-    -- Header: the title, and close.
+    -- Header: the title, and close; the scale box beside them, or under the title when the window is narrow.
     local cy = y0 + S(HEAD) / 2
-    kit.text_mid(dl, lx, cy, 'Action Queue', P.white, kit.fonts.semi, S(kit.BODY + 1))
-    local box = S(22)
+    kit.text_mid(dl, lx, cy, TITLE, P.white, kit.fonts.semi, S(kit.BODY + 1))
+    local box = S(CLOSE_W)
     local hovered, clicked = kit.hit('##sk_queue_close', right - box, cy - box / 2, box, box)
     kit.icon(dl, 'close', right - box / 2, cy, box * 0.62, hovered and P.rose or P.dim)
-    kit.line(dl, x0, y0 + S(HEAD), x0 + w, y0 + S(HEAD), P.line)
-    local y = y0 + S(HEAD) + S(4)
+    kit.tip('Close')
+    -- This window's scale, as Sidekick Settings': < 100% >, 50% to 200% in steps of 5; click the % to type one.
+    local scale = math.floor(qs * 100 + 0.5)
+    local bw, bh, g = S(STEP_W), S(24), S(22)
+    local bx = right - box - S(GAP) - bw
+    if stack then bx, cy = lx, y0 + S(HEAD) + S(STACK) / 2 - S(4) end
+    kit.outline(dl, bx, cy - bh / 2, bw, bh, P.border, S(6))
+    local new
+    local function arrow(id, ax, glyph, delta, help)
+        local over, hit = kit.hit(id, ax, cy - g / 2, g, g)
+        kit.tip(help)
+        kit.icon(dl, glyph, ax + g / 2, cy, S(14), over and P.white or P.dim)
+        if hit then new = scale + delta end
+    end
+    arrow('##sk_queue_smaller', bx + S(1), 'left', -5, 'Smaller')
+    arrow('##sk_queue_bigger', bx + bw - g - S(1), 'right', 5, 'Bigger')
+    local vx, vw = bx + g + S(1), bw - 2 * g - S(2)
+    local over, typing = kit.hit('##sk_queue_scale_value', vx, cy - g / 2, vw, g)
+    kit.tip('Click to type a scale (50% to 200%)')
+    if over then kit.fill(dl, vx, cy - g / 2, vw, g, P.hover, S(3)) end
+    kit.text_centred(dl, bx + bw / 2, cy, ('%d%%'):format(scale), P.text, kit.fonts.text, S(kit.SMALL))
+    local typed = kit.typed('##sk_queue_scale_value', typing, scale, 50, 200)
+    if typed then new = typed end
+    if new then rescale = util.clamp(new, 50, 200) end
+    local head = S(HEAD + (stack and STACK or 0))
+    kit.line(dl, x0, y0 + head, x0 + w, y0 + head, P.line)
+    local y = y0 + head + S(2)
     for _, sec in ipairs(sections) do
         for _, l in ipairs(sec.lines) do
             local lh = S(l.h)
@@ -124,14 +172,17 @@ local function draw(dl, x0, y0, w, sections)
             end
             y = y + lh
         end
-        y = y + S(6)
+        y = y + S(4)
     end
     return clicked
 end
 
 -- `mine`: M.state's for you; `others`: { name = M.state's (as published) }. `close`: called when close is clicked.
--- Returns an error, or nil.
-function M.render(mine, others, close)
+-- `ui`: cfg.ui, for this window's scale and size (ui.queue_scale, ui.queue_w, ui.queue_h: unscaled, 0 to fit the
+-- content); `save()` marks it changed. Returns an error, or nil.
+local dirty = false
+function M.render(mine, others, close, ui, save)
+    qs = util.clamp(math.floor(tonumber(ui.queue_scale) or 100), 50, 200) / 100
     local sections = { { lines = lines_of(mine, true) } }
     local names = {}
     for name, d in pairs(others or {}) do if type(d) == 'table' then names[#names + 1] = name end end
@@ -141,26 +192,49 @@ function M.render(mine, others, close)
         d.name = d.name or name
         sections[#sections + 1] = { lines = lines_of(d, false) }
     end
-    local h = HEAD + 4
+    -- Its size, unscaled, set each frame (a scale change resizes it); a drag of the corner is read back and kept.
+    local uw, uh = tonumber(ui.queue_w) or 0, tonumber(ui.queue_h) or 0
+    uw = uw > 0 and math.max(uw, MIN_W) or W
+    local w = S(uw)
+    local stack = stacked(w)
+    local h = HEAD + (stack and STACK or 0) + 2
     for _, sec in ipairs(sections) do
         for _, l in ipairs(sec.lines) do h = h + l.h end
-        h = h + 6
+        h = h + 4
     end
     h = h + PAD / 2
-    local w = S(W)
+    uh = uh > 0 and math.max(uh, MIN_H) or h
+    local wh = S(uh)
+    local sw, sh = kit.screen()
     imgui.SetNextWindowPos({ 260, 260 }, ImGuiCond_FirstUseEver)
-    imgui.SetNextWindowSize({ w, S(h) }, ImGuiCond_Always)
+    imgui.SetNextWindowSizeConstraints({ S(MIN_W), S(MIN_H) }, { sw, sh })
+    imgui.SetNextWindowSize({ w, wh }, ImGuiCond_Always)
     local vars = kit.push_style(COLOURS, ImGuiStyleVar_WindowRounding, S(10), ImGuiStyleVar_WindowPadding, { 0, 0 },
         ImGuiStyleVar_WindowBorderSize, 1)
     local ok, err, closed = true, nil, false
     if imgui.Begin('SidekickCP: Action Queue###sk_queue_window', { true }, FLAGS) then
+        local nw, nh = two(imgui.GetWindowSize())
+        if nw and nh and (math.abs(nw - w) > 1 or math.abs(nh - wh) > 1) then  -- dragged by its corner
+            ui.queue_w, ui.queue_h = math.floor(nw / (kit.scale * qs) + 0.5), math.floor(nh / (kit.scale * qs) + 0.5)
+            w, wh, dirty = nw, nh, true
+        end
+        if dirty and not imgui.IsMouseDown(0) then dirty = false; save() end  -- let go: saved
         ok, err = pcall(function ()
             local x0, y0 = imgui.GetCursorScreenPos()
-            closed = draw(imgui.GetWindowDrawList(), x0, y0, w, sections)
+            local dl = imgui.GetWindowDrawList()
+            closed = draw(dl, x0, y0, w, sections, stacked(w))
+            -- The resize triangle in the bottom-right corner, as Vanacore's windows: ImGui's grip under it does the drag.
+            local gx, gy, g = x0 + w - S(3), y0 + wh - S(3), S(13)
+            local hot = kit.over(gx - S(18), gy - S(18), S(24), S(24))
+            kit.tri(dl, { gx, gy - g }, { gx, gy }, { gx - g, gy }, hot and P.text or P.dim, hot and 0.9 or 0.55)
         end)
     end
     imgui.End()
     kit.pop_style(COLOURS, vars)
+    if rescale then
+        ui.queue_scale, rescale = rescale, nil
+        save()
+    end
     if closed then close() end
     if not ok then return err end
 end

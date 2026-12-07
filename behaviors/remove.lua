@@ -15,6 +15,9 @@
     Divine Caress (a remove_mod row, opt-in) goes just before a -na spell when it can, fired
     first by the engine as a buff's modifiers are; never for someone Doomed, whose Cursna
     can't wait for it.
+    Doom and Curse first (cfg.remove.doom_first, SidekickCP): remove.first runs as a behavior of its own, after
+    critical and danger healing and ahead of efficient healing, for Doom on anyone, then Curse, Curse II or Bane.
+    Off, they wait their turn as any debuff: after every cure, member by member.
 ]]--
 
 local can = require('core.can')
@@ -25,6 +28,8 @@ local status = require('core.status')
 local ESUNA_RADIUS = 10  -- yalms around you
 local ITEM_WAIT = 4      -- seconds, as v2's item cooldown
 local DOOM, SILENCE = status.DOOM, 6
+local DOOM_ONLY = { [DOOM] = true }
+local CURSES = { [9] = true, [20] = true, [30] = true }  -- Curse, Curse II, Bane
 
 -- Removal runs on a unit until they're switched off, by name as healing's skips:
 -- it follows them from slot to slot.
@@ -54,10 +59,10 @@ end
 
 -- Whether `a` clears something on `u` that's to be removed. Esuna clears on those
 -- near you only what you have too (server esuna.lua), so it's for those alone.
-local function clears(a, u, skip, me)
+local function clears(a, u, skip, me, only)
     local shared = can.self_only(a) and a.area > 0
     for _, id in ipairs(a.removes) do
-        if wanted(a, id, u, skip) and not (shared and not me.buffs[id]) then return true end
+        if (not only or only[id]) and wanted(a, id, u, skip) and not (shared and not me.buffs[id]) then return true end
     end
     return false
 end
@@ -88,7 +93,8 @@ local function mods_for(a, u, mods)
     return out
 end
 
-return function (g, cat, cfg, mem)
+-- The removal for now; with `only` (a set of status ids), for those alone.
+local function run(g, cat, cfg, mem, only)
     local rm = cfg.remove or {}
     local mods = settings.enabled(cat, cfg, 'remove_mod')
     local removers, worths = settings.enabled(cat, cfg, 'remove'), {}
@@ -106,7 +112,7 @@ return function (g, cat, cfg, mem)
         if u.alive and u.in_zone and served(rm, u) then
             local skip = skip_of(rm, u)
             for _, a in ipairs(removers) do
-                if clears(a, u, skip, g.me) and not (unanswered and a.kind == 'item') and can.use(a, g) then
+                if clears(a, u, skip, g.me, only) and not (unanswered and a.kind == 'item') and can.use(a, g) then
                     if can.self_only(a) then
                         if u.kind == 'self' and a.area == 0 then
                             local intent = { action = a, why = u.name }
@@ -123,3 +129,16 @@ return function (g, cat, cfg, mem)
         end
     end
 end
+
+local remove = {}
+
+-- Every debuff to remove (the 'remove' behavior).
+function remove.all(g, cat, cfg, mem) return run(g, cat, cfg, mem) end
+
+-- Doom on anyone, then a Curse, ahead of efficient healing: with cfg.remove.doom_first only.
+function remove.first(g, cat, cfg, mem)
+    if not (cfg.remove or {}).doom_first then return nil end
+    return run(g, cat, cfg, mem, DOOM_ONLY) or run(g, cat, cfg, mem, CURSES)
+end
+
+return remove

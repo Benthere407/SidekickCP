@@ -1842,6 +1842,12 @@ local BODIES = {
     follow = draw_follow, heal = draw_heal_settings, recover = draw_recover_settings, buff = draw_buff_settings,
     wake = draw_wake,
     roll = draw_rolls, song = draw_songs, geo = draw_geo, rune = draw_runes, maneuver = draw_maneuvers,
+    -- Doom and Curse first (SidekickCP): inline, as this chunk is at LuaJIT's 200 locals.
+    remove = function (view, pg)
+        switch(pg, 'Doom and Curse first', 'remove.doom_first', view.remove_doom_first == true,
+            'Take Doom off anyone, then Curse, Curse II or Bane, ahead of regular healing: only critical and danger '
+                .. 'cures go before it. Off: they wait their turn as any debuff, after every cure.')
+    end,
     pet = draw_pet_settings, rest = draw_rest, afk = draw_afk, track = draw_track, ui = draw_ui, profile = draw_profiles,
 }
 

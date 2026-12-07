@@ -808,6 +808,7 @@ function model.build(g, cat, cfg, status, names)
                     target = cfg.recover.target or '', names = devotion_names, devotion = devotion },
         wake = { spell = cfg.wake.spell or '', spells = wake_spells },
         pet_heal = cfg.pet.heal,
+        remove_doom_first = cfg.remove.doom_first == true,
         pet_at_t = sends and cfg.pet.at_t == true or nil, pet_sends = sends,  -- send it at <t> while engaged
         follow = { on = cfg.follow.on, target = cfg.follow.target, distance = cfg.follow.distance, names = focus_names },
         rest = { on = cfg.rest.on, mp = cfg.rest.mp, distance = cfg.rest.distance },
@@ -911,7 +912,7 @@ model.REMOTE_SET = {
     ['heal.regen_potency'] = { 0, 30 }, ['heal.focus'] = 'name', ['heal.reserve'] = 'bool',
     ['heal.curaga_rule'] = 'bool', ['heal.curaga_count'] = { 0, 6 }, ['heal.curaga_target'] = 'name', ['heal.max_dist'] = { 0, 30 }, ['heal.cast_gap'] = { 1000, 3500 }, ['heal.learn_gap'] = 'bool', ['heal.curaga_danger'] = { 0, 6 }, ['heal.curaga_under'] = { 1, 99 },
     ['heal.wait_regen'] = 'bool', ['heal.no_overheal'] = 'bool', ['heal.overcure'] = 'bool',
-    ['wake.spell'] = 'name',
+    ['wake.spell'] = 'name', ['remove.doom_first'] = 'bool',
     ['recover.mp'] = { 1, 99 }, ['recover.tp'] = { 0, 3000 }, ['recover.min_tp'] = { 0, 3000 }, ['recover.target'] = 'name',
     ['pet.heal'] = { 1, 99 }, ['pet.at_t'] = 'bool',
     ['follow.on'] = 'bool', ['follow.target'] = 'name', ['follow.distance'] = { 1, 15 },

@@ -1117,6 +1117,11 @@ local function remove_body(c)
         imgui.SameLine()
         text('Removal Targets')
     end
+    -- Doom and Curse first (SidekickCP): ahead of all but critical and danger healing.
+    local first_changed, first_on = check('Doom and Curse first##sk_remove_doom_first', c.view.remove_doom_first == true)
+    if first_changed then c.act.set('remove.doom_first', first_on) end
+    tip('Take Doom off anyone, then Curse, Curse II or Bane,\nahead of regular healing: only critical and danger\n'
+        ..'cures go before it. Off: after every cure.')
     local removers, debuffs, items = {}, {}, {}
     for _, r in ipairs(s.rows) do
         table.insert(r.remover and removers or r.debuff and debuffs or items, r)

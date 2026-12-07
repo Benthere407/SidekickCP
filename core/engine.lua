@@ -33,6 +33,7 @@
 local buff = require('behaviors.buff')
 local can = require('core.can')
 local heal = require('behaviors.heal')
+local remove = require('behaviors.remove')
 local jobs = require('core.jobs')
 local pet = require('behaviors.pet')
 local status = require('core.status')
@@ -50,9 +51,11 @@ engine.BEHAVIORS = {
     -- Light Arts: ahead of healing, which is cheaper under it, but for a critical member (behaviors/buff.lua).
     { name = 'first', run = buff.first, setting = 'buff', shown = 'buff', invisible = true },
     { name = 'heal', run = heal.urgent, invisible = true },
+    -- Doom and Curse first (remove.doom_first, SidekickCP): after critical and danger healing, before the rest.
+    { name = 'remove_first', run = remove.first, setting = 'remove', shown = 'remove', quick = true },
     -- Efficient healing, then removal: every cure goes ahead of a -na (as CurePlease does).
     { name = 'heal_efficient', run = heal.efficient, setting = 'heal', shown = 'heal' },
-    { name = 'remove', run = require('behaviors.remove'), quick = true },
+    { name = 'remove', run = remove.all, quick = true },
     { name = 'wake', run = require('behaviors.wake'), quick = true },
     { name = 'recover', run = require('behaviors.recover') },
     { name = 'pet', run = pet.care, quick = true },
