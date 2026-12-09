@@ -17,6 +17,38 @@ speed over MP when people are in trouble. Plus a few interface additions.
   Tracked players (§5.8).
 - **3.1.5-cp1**: first release: everything else below.
 
+### 3.1.5-cp4 in detail
+
+**Doom and Curse first** (new option, §5.11)
+- Setting `remove.doom_first`, default **off**. Standard theme: a switch at the top of the Debuff removal section
+  (Remove page). Classic theme: a checkbox under Removal Targets in Debuff Removal.
+- On, a new behavior (`remove_first`, `core/engine.lua`) runs right after urgent healing (the Curaga rule, Critical and
+  Danger) and ahead of efficient healing. It looks at the whole party for **Doom** first, then for **Curse, Curse II or
+  Bane**, and sends the first ready remover you have ticked (Cursna, Holy Water...) that reaches them.
+- Before, removal ran after every cure and went member by member, so a Doomed player late in the list waited behind
+  someone else's Poison. Off, that is still how it works.
+- It respects everything removal already does: Removal Targets (players unticked are left alone), debuff picks (a
+  curse switched off stays on, per player too), remover order, the item wait, and Divine Caress (never on the Doomed).
+- It shares Debuff removal's own on/off switch: with removal off, this is off too.
+- `behaviors/remove.lua` now returns `remove.all` (the usual removal) and `remove.first` (this one); the removal itself
+  takes an optional set of status ids to limit what it looks for.
+
+**Action Queue window** (§5.7)
+- **Scale box**: `< 100% >` in its header, 50–200 % in 5 % steps; click the value to type one. Saved as
+  `ui.queue_scale`, separate from Sidekick Settings' scale.
+- **Resize triangle** in the bottom-right corner; the size is saved on release (`ui.queue_w`, `ui.queue_h`). Until
+  you drag it, the window fits its content (320 wide).
+- **Tighter spacing**: edge padding 16 → 10, row height 26 → 20, section header 34 → 26, title bar 44 → 34, label
+  column (Now / Held / Next) 58 → 42, smaller gaps between sections; "NAME (YOU)" with one space.
+- **Narrower**: drags down to 170 wide (was 300). When it's too narrow for the title, scale box and × on one line,
+  the scale box moves to its own line under "Action Queue"; widen it and it moves back. The grey reason after a value
+  is dropped when there's no room, and long values are cut short with "…".
+
+**Other**
+- Version `3.1.5-cp4`; README lists Doom and Curse first and the scalable Action Queue.
+- Files changed: `SidekickCP.lua`, `behaviors/remove.lua`, `core/engine.lua`, `core/settings.lua`, `ui/classic.lua`,
+  `ui/model.lua`, `ui/queue_window.lua`, `ui/window.lua`, `README.md`, `CHANGES.md`.
+
 ---
 
 ## 1. Name, files and folders
@@ -150,6 +182,7 @@ An area cure goes as soon as either trigger is met within one area cure's reach:
   `/sk queue`.
 - Its own scale, `< 100% >` in its header (50–200 %, 5 % steps, click the value to type one; `ui.queue_scale`), and a
   resize triangle in the bottom-right corner (`ui.queue_w`, `ui.queue_h`; until dragged it fits its content).
+  It narrows to 170 wide; too narrow for one header line, the scale box moves under the title (cp4).
 
 ### 5.8 Tracked players: saved names (`ui.track_names`, `ui/track_saved.lua`)
 - On the Tracked players page (Standard theme), **SAVED NAMES**: type a player's name and **Add**. Names are kept for
@@ -195,6 +228,7 @@ An area cure goes as soon as either trigger is met within one area cure's reach:
 - **Heal page** sections: SPEED (Wait after a spell, Learn the wait), RANGE, CURAGA RULE, CURE TIERS (Overcure), EFFICIENT HEALING (Wait for Regen, Never
   overheal), POTENCY, HEAL TARGETS, DEVOTION.
 - **Buff page**: Ignore trusts switch, and the 10-yalm note for Area buffs.
+- **Remove page**: Doom and Curse first switch at the top of Debuff removal.
 - Tooltips updated for the alliance defaults and new options.
 
 ## 7. Interface (Classic theme)
@@ -202,6 +236,7 @@ An area cure goes as soon as either trigger is met within one area cure's reach:
 - Heal: Wait After a Spell (ms), Learn the Wait, Heal Range, Curaga Rule with Curaga in Danger / Curaga Members / Curaga (HP%) / Curaga On, Overcure, Wait for
   Regen, Never Overheal.
 - Party State: Ignore Trusts checkbox; updated Area-buff tooltip.
+- Debuff Removal: Doom and Curse First checkbox under Removal Targets.
 - Wake: Wake With pick. Songs / Rolls: Songs / Rolls Before Heals.
 - Rows with a tier dropdown (Drain, Aspir) draw it after their checkbox.
 
@@ -217,7 +252,7 @@ An area cure goes as soon as either trigger is met within one area cure's reach:
   `heal.curaga_danger = 2`, `heal.curaga_target = ''`, `heal.max_dist = 20`, `heal.cast_gap = 2000`,
   `heal.learn_gap = true`, `heal.overcure = true`,
   `heal.wait_regen = false`, `heal.no_overheal = false`, `buff.self_aoe = true`, `buff.ignore_trusts = true`,
-  `wake.spell = ''`, `song.ahead = false`, `roll.ahead = false`, `ui.party_state = false`, `ui.hold_commands = true`, `ui.queue_window = false`, `ui.queue_scale = 100`, `ui.queue_w = 0`, `ui.queue_h = 0`, `ui.track_names = {}`.
+  `wake.spell = ''`, `remove.doom_first = false`, `song.ahead = false`, `roll.ahead = false`, `ui.party_state = false`, `ui.hold_commands = true`, `ui.queue_window = false`, `ui.queue_scale = 100`, `ui.queue_w = 0`, `ui.queue_h = 0`, `ui.track_names = {}`.
 
 ## Files changed from Sidekick 3.1.5
 
