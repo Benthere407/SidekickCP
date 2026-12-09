@@ -48,6 +48,71 @@ speed over MP when people are in trouble. Plus a few interface additions.
 - Version `3.1.5-cp4`; README lists Doom and Curse first and the scalable Action Queue.
 - Files changed: `SidekickCP.lua`, `behaviors/remove.lua`, `core/engine.lua`, `core/settings.lua`, `ui/classic.lua`,
   `ui/model.lua`, `ui/queue_window.lua`, `ui/window.lua`, `README.md`, `CHANGES.md`.
+- Not yet tried in game: Doom and Curse first, and the narrow Action Queue layout.
+
+### 3.1.5-cp3 in detail
+
+**Action Queue window, restyled and split** (§5.7)
+- Drawn in Sidekick Settings' fonts, colours and teal section headers instead of plain ImGui text.
+- One section per character: yours on top, labelled "(you)", then one for each other SidekickCP session on this PC.
+  The other sessions publish theirs in their session file (a new `queue` line, about once a second), so their
+  sections can lag up to a second. Sessions on cp1, cp2 or upstream Sidekick publish none and aren't shown.
+- The last four actions sent are shown in your section only.
+
+**BLU set read at load** (§5.9)
+- New `blu.from_memory()` (`jobs/blu.lua`) reads the 20 set-spell slots from the client's memory, as the blusets
+  addon does (main job or sub job BLU). Used when the catalog is built and the server hasn't sent the set yet.
+- Fixes: after `/addon reload`, a BLU had only the Unbridled spells and no Heal page, and chat said "No blue magic
+  until the server sends your set spells", until you zoned or changed a spell.
+- If the memory can't be read (pattern not found, empty set), it falls back to waiting for the packet as before.
+
+**Exuviation** (§5.10)
+- Added to `core/knowledge.lua`: a self heal (~85 HP) under Heal and one Erase-able ailment under Remove.
+- White Wind, Restoral and Regeneration were tried and taken back out: CatsEyeXI doesn't have them.
+
+**Documentation**
+- Curaga rule tier wording corrected (§3): it uses only Curagas that are ready and never waits on a recast, with or
+  without Overcure.
+
+**Files changed:** `SidekickCP.lua`, `core/knowledge.lua`, `jobs/blu.lua`, `ui/queue_window.lua`, `README.md`,
+`CHANGES.md`.
+
+### 3.1.5-cp2 in detail
+
+**Learn the wait** (§2.1)
+- New **Wait after a spell** slider (`heal.cast_gap`, 1000–3500 ms, default 2000) under SPEED on the Heal page
+  (Classic: Wait After a Spell (ms)). Sidekick 3.1.5 was fixed at 3100.
+- New **Learn the wait** switch (`heal.learn_gap`, default on). A spell sent within 0.35 s of the end of the wait
+  tests it: if the server takes it (its "began casting" packet comes back within 1 s) the wait drops 0.02 s; if not,
+  it grows 0.25 s. It stays within 1.0–3.5 s and restarts from the slider at each load or slider change.
+- The Heal page shows "Wait now: N ms"; `/sk plan` prints the current wait.
+
+**Hold my commands** (§5.6)
+- New `core/hold.lua`. Commands held: `/ws` `/weaponskill`, `/ja` `/jobability` `/pet`, `/ma` `/magic` `/song` `/so`
+  `/ninjutsu` `/nin`, `/ra` `/range` `/shoot` `/throw`, `/item`.
+- Sidekick's own commands pass straight through: it notes each command it queues and lets it by when it comes back.
+- Chat says "Holding until the cast lands: ..." when one is held, and why when one is dropped (not sent within 10 s,
+  a weapon skill under 1000 TP, or not engaged).
+- Only while automation is running; stopped, your commands go straight to the game.
+- Switch: UI / Log page under AUTOMATION; Classic: right-click Start/Stop.
+
+**Action Queue window** (§5.7)
+- New `ui/queue_window.lua` and `/sk queue` (added to `/sk help`). Now, Held, Next and the last actions sent.
+- While a spell casts, Next is what Sidekick would pick if the cast landed now. That preview never sends anything and
+  never sends a "gather" party message.
+- If the window ever errors it closes itself with a chat line, and `/sk queue` opens it again.
+- Opened from the HUD ☰ menu, Settings TOOLS, Classic's Start/Stop right-click menu, or `/sk queue`.
+
+**Tracked players: saved names** (§5.8)
+- New `ui/track_saved.lua`: SAVED NAMES on the Tracked players page. A name must be 3–15 letters; it's saved with a
+  capital first letter.
+- Ticked names are tracked automatically once a second when the player is near you, unless already tracked or in
+  your party or alliance.
+- Untrack by hand (button or `/sk untrack`) unticks the name, so it isn't picked up again right away.
+
+**Files changed:** `SidekickCP.lua`, `core/can.lua`, `core/engine.lua`, `core/hold.lua` (new), `core/settings.lua`,
+`core/share.lua`, `ui/classic.lua`, `ui/model.lua`, `ui/party_state.lua`, `ui/queue_window.lua` (new),
+`ui/track_saved.lua` (new), `ui/window.lua`, `README.md`, `CHANGES.md`.
 
 ---
 
@@ -229,6 +294,9 @@ An area cure goes as soon as either trigger is met within one area cure's reach:
   overheal), POTENCY, HEAL TARGETS, DEVOTION.
 - **Buff page**: Ignore trusts switch, and the 10-yalm note for Area buffs.
 - **Remove page**: Doom and Curse first switch at the top of Debuff removal.
+- **UI / Log page**: Hold my commands switch under AUTOMATION.
+- **Tracked players page**: SAVED NAMES (name box, Add, a checkbox and Delete per name).
+- **HUD ☰ menu**: an Action Queue item.
 - Tooltips updated for the alliance defaults and new options.
 
 ## 7. Interface (Classic theme)
@@ -237,6 +305,7 @@ An area cure goes as soon as either trigger is met within one area cure's reach:
   Regen, Never Overheal.
 - Party State: Ignore Trusts checkbox; updated Area-buff tooltip.
 - Debuff Removal: Doom and Curse First checkbox under Removal Targets.
+- Start/Stop right-click menu: Action Queue window and Hold my commands checks.
 - Wake: Wake With pick. Songs / Rolls: Songs / Rolls Before Heals.
 - Rows with a tier dropdown (Drain, Aspir) draw it after their checkbox.
 
@@ -248,6 +317,12 @@ An area cure goes as soon as either trigger is met within one area cure's reach:
 - `kit.typed()` (typed number box) and the `left` / `menu` icons added (`ui/kit.lua`).
 - To stay under LuaJIT's limit of 200 locals per chunk, `ui/window.lua`'s tooltip strings live in one `TIPS` table and
   the Party State window and sidebar tools are in `ui/party_state.lua`.
+- `core/hold.lua` (held commands), `ui/queue_window.lua` (Action Queue), `ui/track_saved.lua` (saved names) are new
+  modules, kept apart from `SidekickCP.lua` and `ui/window.lua` for the same 200-locals limit.
+- `engine.ready(g, mem, cfg)` takes `cfg` (to learn the wait); `engine.wait_left(g, mem)` gives the seconds until a
+  command can go. `behaviors/remove.lua` returns `remove.all` and `remove.first`.
+- Session files carry a `queue` line (`core/share.lua`) with that session's Action Queue; older sessions ignore it.
+- `blu.from_memory(main)` (`jobs/blu.lua`) reads the set blue magic from client memory.
 - New settings, with their defaults: `heal.curaga_rule = true`, `heal.curaga_count = 3`, `heal.curaga_under = 75`,
   `heal.curaga_danger = 2`, `heal.curaga_target = ''`, `heal.max_dist = 20`, `heal.cast_gap = 2000`,
   `heal.learn_gap = true`, `heal.overcure = true`,
@@ -258,9 +333,9 @@ An area cure goes as soon as either trigger is met within one area cure's reach:
 
 `SidekickCP.lua` (renamed from `Sidekick.lua`), `behaviors/buff.lua`, `behaviors/heal.lua`, `behaviors/recover.lua`,
 `behaviors/remove.lua`, `behaviors/wake.lua`, `core/can.lua`, `core/engine.lua`, `core/ja.lua`, `core/settings.lua`,
-`core/share.lua`, `core/themes.lua`, `jobs/brd.lua`, `jobs/cor.lua`, `ui/classic.lua`, `ui/kit.lua`, `ui/model.lua`,
+`core/knowledge.lua`, `core/share.lua`, `core/themes.lua`, `jobs/blu.lua`, `jobs/brd.lua`, `jobs/cor.lua`, `ui/classic.lua`, `ui/kit.lua`, `ui/model.lua`,
 `ui/window.lua`, `README.md`; new: `core/hold.lua`, `ui/party_state.lua`, `ui/queue_window.lua`, `ui/track_saved.lua`, `CHANGES.md`.
 
 **Testing:** loaded and used in game on CatsEyeXI (WHM/DNC). Not every option has been exercised in game yet
-(BRD/COR songs and rolls before heals in particular). Upstream Sidekick's automated tests (`tests/`) are not part of
+(BRD/COR songs and rolls before heals in particular, and cp4's Doom and Curse first). Upstream Sidekick's automated tests (`tests/`) are not part of
 this repository and were not run against these changes.
