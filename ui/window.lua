@@ -936,7 +936,8 @@ local function draw_heal_settings(view, pg)
     switch(pg, 'Curaga rule', 'heal.curaga_rule', h.curaga_rule ~= false,
         'As CurePlease, for speed over MP: an area cure goes ahead of every other heal and of debuff removal once '
         .. 'enough members within its reach are low; its tier is the biggest that doesn\'t overheal the worst of '
-        .. 'them, with Divine Seal first while one is critical.')
+        .. 'them, with Divine Seal first while one is critical. While it\'s on, Curagas go only by this rule: one hurt '
+            .. 'member gets the best ready Cure.')
     slider(pg, 'Curaga in danger', 'heal.curaga_danger', h.curaga_danger or 2,
         'An area cure as soon as this many members within its reach are under Danger under. 0: off.', nil, nil,
         h.curaga_rule == false and 'Turn the Curaga rule on to use it.' or nil)

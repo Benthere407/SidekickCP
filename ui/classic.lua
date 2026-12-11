@@ -1013,7 +1013,7 @@ local function heal_body(c)
         'Members farther than this are never healed\nor cast on. 0: no limit.', 0, 30)
     local changed, on = check('Curaga Rule##sk_heal_curaga_rule', h.curaga_rule ~= false)
     if changed then c.act.set('heal.curaga_rule', on) end
-    tip('As CurePlease: an area cure as soon as this many members\nwithin its reach are at or under the line.')
+    tip('As CurePlease: an area cure as soon as this many members\nwithin its reach are at or under the line.\nOn: Curagas go only by this rule; one hurt\nmember gets the best ready Cure.')
     if h.curaga_rule ~= false then
         slider(c, 'Curaga in Danger', 'heal.curaga_danger', h.curaga_danger or 2, 'Members under Danger (HP%). 0: off.', 0, 6)
         slider(c, 'Curaga Members', 'heal.curaga_count', h.curaga_count or 3, 'Members at or under the line. 0: off.', 0, 6)

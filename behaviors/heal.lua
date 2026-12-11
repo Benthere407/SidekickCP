@@ -19,7 +19,9 @@
                  over MP: an area cure as soon as it covers heal.curaga_danger or more members
                  under their danger line, or heal.curaga_count or more at or under
                  heal.curaga_under %; the tier for the worst of them (the biggest that doesn't
-                 overheal them, else the smallest), Divine Seal first while one is critical
+                 overheal them, else the smallest), Divine Seal first while one is critical.
+                 While it's on, Curagas go by this rule alone (SidekickCP): critical, danger
+                 and efficient pick only single-target heals.
     heal.urgent (curaga, critical, danger) and heal.efficient are behaviors of their own,
     with debuff removal after both. Efficient healing waits for a ticking Regen only with
     heal.wait_regen, and for chip damage only with heal.no_overheal. The focus member has its own three lines;
@@ -501,6 +503,16 @@ local function want(g, cat, cfg, bands)
             end
             return intent(c, ctx)
         end
+    end
+    -- With the Curaga rule on, a Curaga goes only by it (SidekickCP): the bands below never pick one for a
+    -- single member, who gets the best Cure that's ready instead.
+    if ctx.s.curaga_rule ~= false then
+        local function single(list)
+            local out = {}
+            for _, a in ipairs(list) do if not (healing(a) and a.area > 0) then out[#out + 1] = a end end
+            return out
+        end
+        ready, waiting = single(ready), single(waiting)
     end
     for _, band in ipairs(bands) do
         local members, list = members_of(band, ctx)

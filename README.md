@@ -26,6 +26,7 @@ Heals, cures, buffs, raises and recovers for you, your party, your alliance and 
 
 - **Curaga rule** before every other heal: an area cure as soon as 2 members are under Danger, or 3 are at or under
   75 % (both adjustable), cast on the lowest member or one you pick, with Divine Seal first when someone is critical.
+  While it's on, Curagas go only by the rule: one hurt member gets a Cure.
 - **Faster**: 2.0 s between casts instead of 3.1 s, and **every cure goes before debuff removal**.
 - **Overcure**: never waits up to 15 s for a cure's recast; the closest ready tier goes.
 - **Heal range**: members past 20 yalms (adjustable) are left alone.

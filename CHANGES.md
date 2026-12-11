@@ -9,6 +9,7 @@ speed over MP when people are in trouble. Plus a few interface additions.
 
 ## Versions
 
+- **3.1.5-cp5**: with the Curaga rule on, Curagas go only by the rule; one hurt member gets the best ready Cure (§3).
 - **3.1.5-cp4**: Doom and Curse first (§5.11); the Action Queue window gets a scale box and a resize triangle,
   tighter spacing, and narrows further, the scale box moving under the title (§5.7).
 - **3.1.5-cp3**: Action Queue in Sidekick Settings' look, with a section per SidekickCP session (§5.7); BLU set read
@@ -16,6 +17,23 @@ speed over MP when people are in trouble. Plus a few interface additions.
 - **3.1.5-cp2**: Learn the wait (§2.1), Hold my commands (§5.6), the Action Queue window (§5.7), saved names for
   Tracked players (§5.8).
 - **3.1.5-cp1**: first release: everything else below.
+
+### 3.1.5-cp5 in detail
+
+**Curagas only by the Curaga rule** (§3)
+- Seen in game: Benthere alone was hurt and under Danger, Cure IV was on recast, and Donethat cast Curaga III on
+  itself, which reached Benthere. Everyone else was full ("recovers 0 HP"). Danger healing picks the ready heal that
+  restores the most HP per second for the hurt member, and a Curaga cast near them counted, so Curaga III beat Cure III.
+- Now, while the Curaga rule (`heal.curaga_rule`) is on, Critical, Danger and efficient healing leave Curagas out
+  (`behaviors/heal.lua`, `want`). One hurt member gets the best single-target Cure that's ready (Cure IV on recast:
+  Cure III). With Overcure off, they don't hold for a Curaga nearly off recast either.
+- Curagas still go when the rule fires (Curaga in danger, or Curaga members at or under Curaga under).
+- Unchanged: with the rule off, a Curaga can go for one member, as in Sidekick 3.1.5. Waking two or more sleepers
+  still uses a Curaga. Area waltzes and blue magic area heals are not affected.
+- If every single-target Cure is unticked, a lone hurt member gets no heal while the rule is on.
+- Curaga rule tooltips updated in both themes; README notes it.
+- Files changed: `SidekickCP.lua`, `behaviors/heal.lua`, `ui/classic.lua`, `ui/window.lua`, `README.md`, `CHANGES.md`.
+- Not yet tried in game.
 
 ### 3.1.5-cp4 in detail
 
@@ -123,7 +141,7 @@ speed over MP when people are in trouble. Plus a few interface additions.
 | Addon folder / main file | `addons/sidekick/Sidekick.lua` | `addons/SidekickCP/SidekickCP.lua` |
 | Load command | `/addon load sidekick` | `/addon load sidekickcp` |
 | Settings, profiles, theme, session files | `config/addons/sidekick/` | `config/addons/sidekickcp/` |
-| Version | `3.1.5` | `3.1.5-cp4` |
+| Version | `3.1.5` | `3.1.5-cp5` |
 | HUD title | Sidekick | SidekickCP |
 
 - Chat commands are unchanged (`/sk`, `/sidekick`). **Don't load Sidekick and SidekickCP together**: both answer `/sk`.
@@ -180,6 +198,9 @@ An area cure goes as soon as either trigger is met within one area cure's reach:
 - 0 turns a trigger off. The danger trigger is checked first.
 - **Tier**: of the area cures that are ready now, the biggest that doesn't overheal the worst member it covers (else
   the smallest). It never waits on a recast, with or without Overcure.
+- **Curagas only by the rule** (cp5): while the rule is on, Critical, Danger and efficient healing
+  never pick a Curaga, so one hurt member gets the best ready Cure (Cure IV on recast: Cure III), not a Curaga cast
+  near them. Turn the rule off for Sidekick 3.1.5's behavior, where a Curaga can go for one member.
 - **Divine Seal first** when someone the Curaga covers is under their Critical line and Divine Seal (or another boost
   for the cure) is ready.
 - **Curaga on** (`heal.curaga_target`): who it's cast on. Default **Lowest member** (the lowest on HP of those that
