@@ -19,7 +19,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 addon.name    = 'SidekickCP'
 addon.author  = 'Seekey (original), Benthere407 (CP changes)'
-addon.version = '3.1.5-cp5'
+addon.version = '3.1.5-cp6'
 addon.desc    = 'Support Job Automation Framework, with CurePlease-style healing'
 addon.link    = 'https://github.com/Benthere407/SidekickCP'
 
@@ -250,6 +250,16 @@ end
 -- command, and while the HUD, Sidekick Settings or the widget is up, to show what it would do. While automation is
 -- stopped only a commanded roll (/sk "Bolter's Roll") is sent, and Follow, decided alone (engine.free). A decision
 -- that isn't sent changes nothing (revive marks a raise only through intent.sent).
+-- Whether the server won't take a command yet: a cast going, the lockout after an action, or a spell of
+-- Sidekick's sent that hasn't shown as cast yet (lag), for SPELL_SHOW seconds.
+local SPELL_SHOW = 3
+local function busy(g)
+    if g.casting or not engine.ready(g, mem, cfg) then return true end
+    local at = mem.sent_at or -math.huge
+    return mem.sent_spell == true and g.now - at < SPELL_SHOW
+        and (g.cast_at or -math.huge) < at and (g.finished or -math.huge) < at
+end
+
 local function tick(g)
     if g.loading then return end
     say_roll(g)
@@ -260,16 +270,20 @@ local function tick(g)
         AshitaCore:GetPacketManager():AddOutgoingPacket(0xF1, { 0xF1, 0x04, 0x00, 0x00, off % 256, math.floor(off / 256), 0x00, 0x00 })
     end
     -- A command of yours held while Sidekick was busy (core/hold.lua) goes first, once the server will take it.
+    local retry = hold.check(g)  -- one sent that didn't go off (lag): held again
+    if retry then printf('%s', retry) end
     if hold.held() then
         local cmd, said = hold.expire(g.now), nil
         if cmd then printf('%s', cmd) end
-        if hold.held() and not g.casting and engine.ready(g, mem, cfg) then
-            cmd, said = hold.take(g)
+        if hold.held() and not busy(g) then
+            local kind, tries
+            cmd, said, kind, tries = hold.take(g)
             if said then printf('%s', said) end
             if cmd then
                 hold.mine(cmd, g.now)
                 AshitaCore:GetChatManager():QueueCommand(0, cmd)
-                mem.sent_at = g.now
+                mem.sent_at, mem.sent_spell = g.now, false
+                hold.sent(cmd, kind, g.now, tries)
                 return
             end
         end
@@ -1072,8 +1086,10 @@ local function hold_command(e, kind)
     if not (status.running and cfg and cfg.ui.hold_commands ~= false) then return end
     local g = refresh(os.clock())
     if g.loading then return end
-    if not g.casting and engine.ready(g, mem, cfg) then
-        mem.sent_at = g.now
+    if not busy(g) then
+        mem.sent_at, mem.sent_spell = g.now, false
+        hold.mine(e.command, g.now)  -- through now: Shorthand's /raw form of it isn't held after
+        hold.sent(e.command, kind, g.now)
         return
     end
     e.blocked = true

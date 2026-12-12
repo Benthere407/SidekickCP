@@ -9,6 +9,8 @@ speed over MP when people are in trouble. Plus a few interface additions.
 
 ## Versions
 
+- **3.1.5-cp6**: Hold my commands under lag and with the Shorthand plugin: `/raw` commands recognised, a spell not yet
+  shown counts as busy, and a command that didn't go off is resent (§5.6).
 - **3.1.5-cp5**: with the Curaga rule on, Curagas go only by the rule; one hurt member gets the best ready Cure (§3).
 - **3.1.5-cp4**: Doom and Curse first (§5.11); the Action Queue window gets a scale box and a resize triangle,
   tighter spacing, and narrows further, the scale box moving under the title (§5.7).
@@ -17,6 +19,31 @@ speed over MP when people are in trouble. Plus a few interface additions.
 - **3.1.5-cp2**: Learn the wait (§2.1), Hold my commands (§5.6), the Action Queue window (§5.7), saved names for
   Tracked players (§5.8).
 - **3.1.5-cp1**: first release: everything else below.
+
+### 3.1.5-cp6 in detail
+
+**Hold my commands: lag and Shorthand** (§5.6)
+- Reported: a weapon skill sent to Donethat by `/mss` worked most of the time but sometimes never went off.
+- **Shorthand plugin**: Shorthand re-issues `/ws Name <t>` (and `/ma`, `/ja`) as `/raw /ws "Name" <target>`. When
+  that form reached SidekickCP first, its first word was `/raw`, so it wasn't recognised and wasn't held. Now
+  `hold.key` (`core/hold.lua`) reads a command past a leading `/raw` and knows it by kind and action name, without its
+  target. Sidekick's own commands, and one of yours already let through, are remembered by that key for 5 s, so
+  Shorthand's rewritten copy passes instead of being held a second time.
+- **Lag after Sidekick sends a spell**: SidekickCP used to treat the server as free 1.1 s after sending. With lag the
+  "began casting" packet can come later, so your command went in while the server was still casting and was turned
+  down. New `busy()` (`SidekickCP.lua`): a spell Sidekick sent that hasn't shown as cast or finished yet counts as busy
+  for up to 3 s, and your command is held instead. `engine.sent` now records whether the last action was a spell
+  (`mem.sent_spell`).
+- **Did it go off?** Each command sent for you (held, or let straight through) is checked 2.5 s later
+  (`hold.sent`, `hold.check`):
+  - weapon skill: didn't go off if you're still engaged with 1000+ TP;
+  - spell: didn't go off if it never showed as cast;
+  - job abilities, ranged attacks and items aren't checked.
+  One that didn't go off is held again and sent as soon as it can go, up to 2 more times. Chat says "Your command
+  didn't go off (lag?), sending it again: ...", or that it gave up after 3 tries.
+- A spell turned down for another reason (no MP, out of range) is also retried twice before it's given up on.
+- Files changed: `SidekickCP.lua`, `core/engine.lua`, `core/hold.lua`, `CHANGES.md`.
+- Not yet tried in game.
 
 ### 3.1.5-cp5 in detail
 
@@ -141,7 +168,7 @@ speed over MP when people are in trouble. Plus a few interface additions.
 | Addon folder / main file | `addons/sidekick/Sidekick.lua` | `addons/SidekickCP/SidekickCP.lua` |
 | Load command | `/addon load sidekick` | `/addon load sidekickcp` |
 | Settings, profiles, theme, session files | `config/addons/sidekick/` | `config/addons/sidekickcp/` |
-| Version | `3.1.5` | `3.1.5-cp5` |
+| Version | `3.1.5` | `3.1.5-cp6` |
 | HUD title | Sidekick | SidekickCP |
 
 - Chat commands are unchanged (`/sk`, `/sidekick`). **Don't load Sidekick and SidekickCP together**: both answer `/sk`.
@@ -252,6 +279,15 @@ An area cure goes as soon as either trigger is met within one area cure's reach:
     buff or removal. A newer command replaces a held one.
   - Dropped, with a chat line, after 10 s unsent, and a weapon skill under 1000 TP or while not engaged.
 - A choice from the game's own menus (Abilities, Magic) is not a command and can't be held.
+- Lag and Shorthand (cp6):
+  - The Shorthand plugin re-issues `/ws Name <t>` as `/raw /ws "Name" …`. Commands are now recognised past a leading
+    `/raw`, and Sidekick's own (or one of yours already let through) are matched by kind and action name, so the
+    rewritten form is neither missed nor held twice.
+  - A spell Sidekick sent that hasn't shown as cast yet (up to 3 s) counts as busy: your command is held instead of
+    going in while the server is still casting.
+  - Each command sent is checked 2.5 s later: a weapon skill that left you engaged with 1000+ TP, or a spell that
+    never showed as cast, didn't go off. It's resent (held, then sent as soon as it can go), up to 2 more times,
+    with a chat line each time.
 - On the UI / Log page under AUTOMATION (Classic: right-click Start/Stop).
 
 ### 5.7 Action Queue window (`ui.queue_window`, default off, `/sk queue`, `ui/queue_window.lua`)

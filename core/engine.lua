@@ -267,8 +267,9 @@ end
 -- status to cancel mid-cast is noted (engine.cancel), and the intent's behavior is told.
 function engine.sent(intent, g, mem)
     mem.sent_at = g.now
-    -- A spell sent at the edge of the post-spell wait tests it (tune, above).
     local a = intent.action
+    mem.sent_spell = a ~= nil and a.kind == 'ma'  -- SidekickCP.lua: busy, until it shows as cast
+    -- A spell sent at the edge of the post-spell wait tests it (tune, above).
     if a and a.kind == 'ma' and g.spell_finish and g.finished and mem.gap
             and g.now - g.finished < mem.gap + engine.GAP_EDGE then
         mem.probe = { at = g.now }
