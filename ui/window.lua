@@ -1457,6 +1457,10 @@ local function draw_ui(view, pg)
         .. 'sent while Sidekick is casting is held and sent the moment the cast lands, ahead of Sidekick\'s next '
         .. 'action. Dropped after 10 s, or a weapon skill without 1000 TP or not engaged. A choice from the game\'s '
         .. 'menus can\'t be held. Off: your commands go straight to the game.')
+    switch(pg, 'Ignore what this job can\'t do', 'ui.skip_unable', view.ui.skip_unable ~= false,
+        'A /ma, /ws or /ja of yours (typed, a macro, or /mss to every client) that this job can\'t do is ignored, '
+        .. 'with a line in chat: a song on White Mage, a spell not learned, a sword weapon skill with a club. Never '
+        .. 'held or resent. Off: it goes to the game, which turns it down.')
     subheader(pg, 'DEBUG')
     switch(pg, 'Debug mode', 'log', view.log == true,
         'Print each action Sidekick sends to chat, and why (/sk log). This session only: off at load.', act.log)

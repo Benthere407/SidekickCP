@@ -1541,6 +1541,10 @@ local function run_menu(c)
     changed, on = check('Hold my commands##sk_hold_commands', c.ui.hold_commands ~= false)
     if changed then c.mine.set('ui.hold_commands', on) end
     tip('Your /ws, /ja, /ma... (typed, macro, /mss)\nsent while casting: held and sent the moment\nthe cast lands. Dropped after 10 s.')
+    changed, on = check('Ignore what this job can\'t do##sk_skip_unable', c.ui.skip_unable ~= false)
+    if changed then c.mine.set('ui.skip_unable', on) end
+    tip('Your /ma, /ws, /ja (typed, macro, /mss) that this\njob can\'t do is ignored: a song on White Mage,\n'
+        .. 'a sword weapon skill with a club. Never held.')
     end_popup()
 end
 

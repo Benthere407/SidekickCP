@@ -19,7 +19,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 addon.name    = 'SidekickCP'
 addon.author  = 'Seekey (original), Benthere407 (CP changes)'
-addon.version = '3.1.5-cp6'
+addon.version = '3.1.5-cp7'
 addon.desc    = 'Support Job Automation Framework, with CurePlease-style healing'
 addon.link    = 'https://github.com/Benthere407/SidekickCP'
 
@@ -32,6 +32,7 @@ local engine = require('core.engine')
 local follow = require('behaviors.follow')
 local game = require('core.game')
 local hold = require('core.hold')
+local able = require('core.able')
 local queue_window = require('ui.queue_window')
 local kit = require('ui.kit')
 local knowledge = require('core.knowledge')
@@ -288,7 +289,9 @@ local function tick(g)
             end
         end
     end
-    local act = (status.running or cor.pending(mem) or cfg.follow.on) and engine.ready(g, mem, cfg)
+    -- While one of yours is held, Sidekick sends nothing of its own: yours is the next action (it's only decided,
+    -- for the Action Queue).
+    local act = not hold.held() and (status.running or cor.pending(mem) or cfg.follow.on) and engine.ready(g, mem, cfg)
     -- Running, the decision is kept up for the Action Queue, here and in the other sessions' (core/share.lua: queue).
     if not (act or status.running or status.open or status.settings or cfg.ui.widget or cfg.ui.queue_window) then return end
     local intent, why = engine.decide(g, cat.list, cfg, mem)
@@ -1083,6 +1086,16 @@ local V2_NAMES = { config = '', panel = 'hud', addtarget = 'track', removetarget
 -- Your own /ws, /ja, /ma... while automation runs (ui.hold_commands): through now when the server will take it,
 -- Sidekick waiting its gap after it; else held, and sent ahead of Sidekick's next action (core/hold.lua).
 local function hold_command(e, kind)
+    -- One this job can't do is ignored (core/able.lua): it's never held or resent.
+    if cfg and cfg.ui.skip_unable ~= false then
+        local _, key = hold.key(e.command)
+        local why = key and able.why(kind, key:sub(#kind + 2), resources.load(), cat.list)
+        if why then
+            e.blocked = true
+            if able.fresh(key, os.clock()) then printf('Ignored, %s: %s', why, e.command) end
+            return
+        end
+    end
     if not (status.running and cfg and cfg.ui.hold_commands ~= false) then return end
     local g = refresh(os.clock())
     if g.loading then return end

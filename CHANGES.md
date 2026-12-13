@@ -9,6 +9,8 @@ speed over MP when people are in trouble. Plus a few interface additions.
 
 ## Versions
 
+- **3.1.5-cp7**: Hold my commands: a held command of yours is always the next action, shown in the Action Queue's
+  Next slot (§5.6, §5.7); Ignore what this job can't do (§5.12).
 - **3.1.5-cp6**: Hold my commands under lag and with the Shorthand plugin: `/raw` commands recognised, a spell not yet
   shown counts as busy, and a command that didn't go off is resent (§5.6).
 - **3.1.5-cp5**: with the Curaga rule on, Curagas go only by the rule; one hurt member gets the best ready Cure (§3).
@@ -19,6 +21,28 @@ speed over MP when people are in trouble. Plus a few interface additions.
 - **3.1.5-cp2**: Learn the wait (§2.1), Hold my commands (§5.6), the Action Queue window (§5.7), saved names for
   Tracked players (§5.8).
 - **3.1.5-cp1**: first release: everything else below.
+
+### 3.1.5-cp7 in detail
+
+**Hold my commands: yours is the next action** (§5.6)
+- Reported: after cp6, a command of yours still didn't always go in the very next action slot.
+- Cause: while your command was held because a spell Sidekick sent hadn't shown as cast yet (cp6's lag check, up to
+  3 s), Sidekick's own lockout (1.1 s) could end first, and Sidekick sent its next heal or buff ahead of yours.
+- Now, while a command of yours is held, Sidekick sends nothing of its own (`SidekickCP.lua`, `tick`): yours goes the
+  moment the server will take it, and Sidekick carries on after it. Sidekick still decides what it would do, for the
+  Action Queue.
+- Action Queue window: a held command shows in the **Next** slot (amber, with the seconds before it's dropped), and
+  Sidekick's pick moves to a **Then** row under it. The separate Held row is gone (§5.7).
+
+**Ignore what this job can't do** (§5.12)
+- Reported: `/mss` sends a command to every client, and some get actions their job can't do: a song on White Mage, a
+  sword weapon skill with a club equipped. Those were held, sent, turned down by the game and resent.
+- New `core/able.lua`, setting `ui.skip_unable` (default **on**). A `/ma`, `/ws` or `/ja` of yours (typed, macro or
+  `/mss`) that this character can't do is blocked with a chat line ("Ignored, Foe Lullaby: not a spell of this job:
+  ..."), never held or resent.
+- Files changed: `SidekickCP.lua`, `core/able.lua` (new), `core/settings.lua`, `ui/queue_window.lua`,
+  `ui/window.lua`, `ui/classic.lua`, `README.md`, `CHANGES.md`.
+- Not yet tried in game.
 
 ### 3.1.5-cp6 in detail
 
@@ -168,7 +192,7 @@ speed over MP when people are in trouble. Plus a few interface additions.
 | Addon folder / main file | `addons/sidekick/Sidekick.lua` | `addons/SidekickCP/SidekickCP.lua` |
 | Load command | `/addon load sidekick` | `/addon load sidekickcp` |
 | Settings, profiles, theme, session files | `config/addons/sidekick/` | `config/addons/sidekickcp/` |
-| Version | `3.1.5` | `3.1.5-cp6` |
+| Version | `3.1.5` | `3.1.5-cp7` |
 | HUD title | Sidekick | SidekickCP |
 
 - Chat commands are unchanged (`/sk`, `/sidekick`). **Don't load Sidekick and SidekickCP together**: both answer `/sk`.
@@ -288,6 +312,8 @@ An area cure goes as soon as either trigger is met within one area cure's reach:
   - Each command sent is checked 2.5 s later: a weapon skill that left you engaged with 1000+ TP, or a spell that
     never showed as cast, didn't go off. It's resent (held, then sent as soon as it can go), up to 2 more times,
     with a chat line each time.
+- Yours goes next (cp7): while a command of yours is held, Sidekick sends nothing of its own, so it can't slip
+  a heal or buff in ahead of yours.
 - On the UI / Log page under AUTOMATION (Classic: right-click Start/Stop).
 
 ### 5.7 Action Queue window (`ui.queue_window`, default off, `/sk queue`, `ui/queue_window.lua`)
@@ -296,9 +322,11 @@ An area cure goes as soon as either trigger is met within one area cure's reach:
   line, about once a second; sessions on cp1 or upstream Sidekick don't publish one). Each section shows:
   - **Now**: the spell being cast (Sidekick's, with its reason, or yours), else the seconds until the next command
     can go, or Ready.
-  - **Held**: your command held by Hold my commands, and the seconds before it's dropped. It goes ahead of Next.
-  - **Next**: what Sidekick would send next as things stand, and why. While a spell casts, what it would pick if the
+  - **Next**: your command held by Hold my commands (amber, with the seconds before it's dropped), since it goes next.
+    Otherwise what Sidekick would send next as things stand, and why. While a spell casts, what it would pick if the
     cast landed now (shown only, never sent).
+  - **Then**: with a command of yours held, what Sidekick would send after it. (cp2 to cp6 showed a separate Held
+    row instead; cp7.)
   - Yours only: the last four actions sent, with how long ago.
 - Opened from the HUD ☰ menu (Windows), the Settings sidebar's TOOLS, Classic's Start/Stop right-click menu, or
   `/sk queue`.
@@ -332,6 +360,18 @@ An area cure goes as soon as either trigger is met within one area cure's reach:
   efficient healing; only critical and danger cures go before it. Off: as 3.1.5, every cure goes first and removal
   goes member by member. Your debuff picks and Removal Targets still apply.
 
+### 5.12 Ignore what this job can't do (`ui.skip_unable`, default **on**, `core/able.lua`) (cp7)
+- A `/ma`, `/ws` or `/ja` of yours (typed, macro, or `/mss` to every client) that this character can't do is ignored
+  with a chat line, whether automation runs or not, and is never held or resent:
+  - `/ma`: neither your main nor your support job has the spell at their levels (a song on WHM), or you never
+    learned it. Trusts aren't checked; blue magic only by job.
+  - `/ws`: the client doesn't list the weapon skill for you now (your weapon and skill), e.g. a sword weapon skill
+    with a club.
+  - `/ja`: the client doesn't list the ability and Sidekick's catalog doesn't know it for this job (pet commands,
+    blood pacts and stratagems the catalog knows pass, as the client lists those only while usable).
+- Only what's sure to fail is ignored: a name the client's data doesn't know, and `/ra` and `/item`, always pass.
+- On the UI / Log page under AUTOMATION, after Hold my commands (Classic: right-click Start/Stop).
+
 ---
 
 ## 6. Interface (Standard theme)
@@ -351,7 +391,7 @@ An area cure goes as soon as either trigger is met within one area cure's reach:
   overheal), POTENCY, HEAL TARGETS, DEVOTION.
 - **Buff page**: Ignore trusts switch, and the 10-yalm note for Area buffs.
 - **Remove page**: Doom and Curse first switch at the top of Debuff removal.
-- **UI / Log page**: Hold my commands switch under AUTOMATION.
+- **UI / Log page**: Hold my commands and Ignore what this job can't do switches under AUTOMATION.
 - **Tracked players page**: SAVED NAMES (name box, Add, a checkbox and Delete per name).
 - **HUD ☰ menu**: an Action Queue item.
 - Tooltips updated for the alliance defaults and new options.
@@ -362,7 +402,7 @@ An area cure goes as soon as either trigger is met within one area cure's reach:
   Regen, Never Overheal.
 - Party State: Ignore Trusts checkbox; updated Area-buff tooltip.
 - Debuff Removal: Doom and Curse First checkbox under Removal Targets.
-- Start/Stop right-click menu: Action Queue window and Hold my commands checks.
+- Start/Stop right-click menu: Action Queue window, Hold my commands and Ignore what this job can't do checks.
 - Wake: Wake With pick. Songs / Rolls: Songs / Rolls Before Heals.
 - Rows with a tier dropdown (Drain, Aspir) draw it after their checkbox.
 
@@ -374,7 +414,7 @@ An area cure goes as soon as either trigger is met within one area cure's reach:
 - `kit.typed()` (typed number box) and the `left` / `menu` icons added (`ui/kit.lua`).
 - To stay under LuaJIT's limit of 200 locals per chunk, `ui/window.lua`'s tooltip strings live in one `TIPS` table and
   the Party State window and sidebar tools are in `ui/party_state.lua`.
-- `core/hold.lua` (held commands), `ui/queue_window.lua` (Action Queue), `ui/track_saved.lua` (saved names) are new
+- `core/hold.lua` (held commands), `core/able.lua` (commands this job can't do), `ui/queue_window.lua` (Action Queue), `ui/track_saved.lua` (saved names) are new
   modules, kept apart from `SidekickCP.lua` and `ui/window.lua` for the same 200-locals limit.
 - `engine.ready(g, mem, cfg)` takes `cfg` (to learn the wait); `engine.wait_left(g, mem)` gives the seconds until a
   command can go. `behaviors/remove.lua` returns `remove.all` and `remove.first`.
@@ -384,14 +424,14 @@ An area cure goes as soon as either trigger is met within one area cure's reach:
   `heal.curaga_danger = 2`, `heal.curaga_target = ''`, `heal.max_dist = 20`, `heal.cast_gap = 2000`,
   `heal.learn_gap = true`, `heal.overcure = true`,
   `heal.wait_regen = false`, `heal.no_overheal = false`, `buff.self_aoe = true`, `buff.ignore_trusts = true`,
-  `wake.spell = ''`, `remove.doom_first = false`, `song.ahead = false`, `roll.ahead = false`, `ui.party_state = false`, `ui.hold_commands = true`, `ui.queue_window = false`, `ui.queue_scale = 100`, `ui.queue_w = 0`, `ui.queue_h = 0`, `ui.track_names = {}`.
+  `wake.spell = ''`, `remove.doom_first = false`, `song.ahead = false`, `roll.ahead = false`, `ui.party_state = false`, `ui.hold_commands = true`, `ui.skip_unable = true`, `ui.queue_window = false`, `ui.queue_scale = 100`, `ui.queue_w = 0`, `ui.queue_h = 0`, `ui.track_names = {}`.
 
 ## Files changed from Sidekick 3.1.5
 
 `SidekickCP.lua` (renamed from `Sidekick.lua`), `behaviors/buff.lua`, `behaviors/heal.lua`, `behaviors/recover.lua`,
 `behaviors/remove.lua`, `behaviors/wake.lua`, `core/can.lua`, `core/engine.lua`, `core/ja.lua`, `core/settings.lua`,
 `core/knowledge.lua`, `core/share.lua`, `core/themes.lua`, `jobs/blu.lua`, `jobs/brd.lua`, `jobs/cor.lua`, `ui/classic.lua`, `ui/kit.lua`, `ui/model.lua`,
-`ui/window.lua`, `README.md`; new: `core/hold.lua`, `ui/party_state.lua`, `ui/queue_window.lua`, `ui/track_saved.lua`, `CHANGES.md`.
+`ui/window.lua`, `README.md`; new: `core/able.lua`, `core/hold.lua`, `ui/party_state.lua`, `ui/queue_window.lua`, `ui/track_saved.lua`, `CHANGES.md`.
 
 **Testing:** loaded and used in game on CatsEyeXI (WHM/DNC). Not every option has been exercised in game yet
 (BRD/COR songs and rolls before heals in particular, and cp4's Doom and Curse first). Upstream Sidekick's automated tests (`tests/`) are not part of

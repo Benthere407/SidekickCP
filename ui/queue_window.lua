@@ -3,9 +3,10 @@
     and section headers), one section per character: yours first, then each other SidekickCP session on this PC that
     publishes its queue (core/share.lua's `queue` line).
       Now    - the spell being cast (Sidekick's, or yours), else how long until the server takes the next command.
-      Held   - your own command held while Sidekick was busy (core/hold.lua), and the seconds before it's dropped.
-      Next   - what Sidekick would send next as things stand now, and why; while it casts, what it would pick if the
-               cast landed now. A held command goes ahead of it.
+      Next   - your own command held while Sidekick was busy (core/hold.lua), and the seconds before it's dropped:
+               it goes next. Else what Sidekick would send next as things stand now, and why; while it casts, what it
+               would pick if the cast landed now.
+      Then   - with one of yours held, what Sidekick would send after it.
       Sent   - yours only: the last few actions sent.
     Drawn by SidekickCP.lua in any theme from plain tables (M.state), so it needs no view.
 ]]--
@@ -74,7 +75,8 @@ function M.state(g, x)
     return d
 end
 
--- The section's lines, each { kind, h, ... }: its header, a paused or stopped note, Now, Held, Next, then Sent.
+-- The section's lines, each { kind, h, ... }: its header, a paused or stopped note, Now, Next (a held command of
+-- yours, then Sidekick's pick as Then), then Sent.
 local function lines_of(d, mine)
     local out = {}
     local function add(l) out[#out + 1] = l end
@@ -85,12 +87,13 @@ local function lines_of(d, mine)
     add({ kind = 'row', h = ROW, label = 'Now', text = now.text, why = now.why,
           color = now.tone == 'cast' and P.teal or now.tone == 'ready' and P.text2 or P.dim })
     local held = type(d.held) == 'table' and d.held
-    add({ kind = 'row', h = ROW, label = 'Held', text = held and held.text or 'none',
-          why = held and ('goes first; dropped in %s s'):format(tostring(held.left)) or nil,
-          color = held and P.amber or P.faint })
+    if held then
+        add({ kind = 'row', h = ROW, label = 'Next', text = held.text,
+              why = ('yours, held: dropped in %s s'):format(tostring(held.left)), color = P.amber })
+    end
     local nxt = type(d.next) == 'table' and d.next
-    add({ kind = 'row', h = ROW, label = 'Next', text = nxt and nxt.text or tostring(d.idle or 'nothing to do'),
-          why = nxt and nxt.why or nil, color = nxt and P.text or P.faint })
+    add({ kind = 'row', h = ROW, label = held and 'Then' or 'Next', text = nxt and nxt.text or tostring(d.idle or 'nothing to do'),
+          why = nxt and nxt.why or nil, color = nxt and (held and P.dim or P.text) or P.faint })
     if mine and type(d.sent) == 'table' and d.sent[1] then
         add({ kind = 'gap', h = 4 })
         for _, s in ipairs(d.sent) do add({ kind = 'sent', h = SENT, text = s.text, ago = s.ago }) end

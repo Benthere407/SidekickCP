@@ -103,6 +103,7 @@ local DEFAULTS = {
            queue_window = false,
            queue_scale = 100, queue_w = 0, queue_h = 0,  -- the Action Queue's own scale %, and size (0: fit its content)  -- the Action Queue window: casting, held, next (ui/queue_window.lua, /sk queue)
            hold_commands = true,  -- your /ws, /ja, /ma... while it casts: held, sent next (core/hold.lua, SidekickCP)
+           skip_unable = true,  -- your /ma, /ws, /ja this job can't do (a song on WHM): ignored (core/able.lua, SidekickCP)
            load_stopped = true,  -- Always load stopped: off, a load starts automation as it was left (v2's Load stopped)
            running = false,  -- ...as it was left: kept by Sidekick.lua while load_stopped is off
            japanese = false },  -- send spell, ability and item names in Japanese

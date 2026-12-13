@@ -38,6 +38,8 @@ Heals, cures, buffs, raises and recovers for you, your party, your alliance and 
 - **Learn the wait**: the gap after each spell is tuned from packets, down toward the server's real limit.
 - **Hold my commands**: your own `/ma`, `/ja`, `/ws`... (typed, macro or `/mss`) sent while it casts are held and
   sent the moment the cast lands, ahead of its next action.
+- **Ignore what this job can't do**: a `/ma`, `/ws` or `/ja` sent to every client that this job can't do (a song on
+  WHM, a sword weapon skill with a club) is ignored with a chat line instead of failing.
 - **Action Queue window** (`/sk queue`): what it's casting, your held command, and what it will do next, for you and
   each other SidekickCP client on the PC; scalable and resizable.
 - **Doom and Curse first** (opt-in): Doom, then Curse, taken off ahead of all but critical and danger cures.
