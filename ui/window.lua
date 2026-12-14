@@ -687,10 +687,25 @@ local FOOT = { Profiles = true, ['UI / Log'] = true }  -- set apart at the foot 
 --[[ pg: where a page's rows go, from top to bottom: { dl, x, w, y (the next row's top), lx (where labels start),
      right (where controls end), alpha (0.55 under a section switched off) }. ]]--
 
+-- Search (pg.q, the words typed in lower case): a line whose label (or `find`, a row's words) doesn't hold them is
+-- drawn at OFF, off screen, out of sight and out of the pointer's reach, as is all that follows it until a line
+-- that does; pg.all shows every line (its section's or group's title matched). pg.real keeps the true y meanwhile.
+local OFF = -1e6
+local function shown(pg, vis)
+    if vis and pg.real then pg.y, pg.real = pg.real, nil
+    elseif not vis and not pg.real then pg.real, pg.y = pg.y, OFF end
+end
+
 -- A line `h` tall (ROW_H unless given): the band under the mouse, `label` at the left (cut to `room` pixels when
 -- given: a control sits after it), `help` over the label's half, each as given (in the UI's language already).
--- Returns its first line's middle.
-local function line(pg, label, help, h, color, room)
+-- Returns its first line's middle. `find`: the words a search matches, when they aren't `label`.
+local function line(pg, label, help, h, color, room, find)
+    find = find or label
+    if pg.q and find then
+        local vis = pg.all or find:lower():find(pg.q, 1, true) ~= nil
+        shown(pg, vis)
+        if vis then pg.hits = pg.hits + 1 end
+    end
     h = h or S(ROW_H)
     local y = pg.y
     pg.y = y + h
@@ -753,6 +768,10 @@ end
 
 -- A group's heading inside a section: Tracker's small capitals, a line after.
 local function subheader(pg, s)
+    if pg.q then  -- searching: a group whose heading matches shows whole
+        pg.all = pg.whole or t(s):lower():find(pg.q, 1, true) ~= nil
+        shown(pg, pg.all)
+    end
     pg.y = pg.y + S(8)
     local cy = pg.y + S(12)
     local font, px, spacing = kit.fonts.semi_italic, S(SMALL), math.max(1, S(1.2))
@@ -1620,7 +1639,9 @@ local function family_row(pg, sid, r)
     local pick_lines = r.choices and 1 or 0
     local lines = pick_lines + tlines + mod_lines + tier_lines
     local y0, h = pg.y, S(ROW_H) + lines * S(CHIP_LINE) + (lines > 0 and S(4) or 0)
-    local cy = line(pg, nil, nil, h)
+    local words = { r.label }
+    for _, tr in ipairs(r.tiers or {}) do words[#words + 1] = tr.label end
+    local cy = line(pg, nil, nil, h, nil, nil, table.concat(words, ' '))
     local reveal, lead = revealed(pg, id, y0, h, r.gate)
     local gates, room = gate_order(r, reveal, lead), gate_room(r)
 
@@ -1699,7 +1720,7 @@ TIPS.DEBUFF_TIP = 'Untick to leave it on: worth it for what doesn\'t matter to y
 -- Debuff removal's spells and abilities, a checkbox each: its name, then ready or why not at the right.
 local function remover_row(pg, sid, r)
     local id, y0 = sid .. '_' .. r.key, pg.y
-    local cy = line(pg, nil, nil)
+    local cy = line(pg, nil, nil, nil, nil, nil, r.label)
     local reveal, lead = revealed(pg, id, y0, S(ROW_H), r.gate)
     local gates, room = gate_order(r, reveal, lead), gate_room(r)
     local on, flipped = kit.checkbox(r.label .. '##' .. sid .. '_with_' .. r.key, pg.lx, cy, r.on, true, pg.alpha)
@@ -1731,8 +1752,11 @@ local function debuff_panel(pg, pane, debuffs, who)
     local items = {}
     for i, tab in ipairs(tabs) do items[i] = { w = tab.w, t = tab } end
     local n = flow(items, pg.lx, pg.right, S(4))
+    local words = {}
+    for _, r in ipairs(debuffs) do words[#words + 1] = r.label end
+    words = table.concat(words, ' ')
     local y = pg.y
-    line(pg, nil, nil, n * S(CHIP_LINE))
+    line(pg, nil, nil, n * S(CHIP_LINE), nil, nil, words)
     for _, it in ipairs(items) do
         local tab = it.t
         if kit.chip(tab.label .. '##remove_tab_' .. tab.id, it.x, y + (it.line - 0.5) * S(CHIP_LINE), it.w,
@@ -1750,7 +1774,7 @@ local function debuff_panel(pg, pane, debuffs, who)
     end
     local clines = flow(chips, pg.lx, pg.right, S(4))
     local cy0 = pg.y
-    line(pg, nil, nil, clines * S(CHIP_LINE))
+    line(pg, nil, nil, clines * S(CHIP_LINE), nil, nil, words)
     for _, it in ipairs(chips) do
         local icy = cy0 + (it.line - 0.5) * S(CHIP_LINE)
         if it.kind == 'none' then
@@ -1884,13 +1908,30 @@ end
 
 -- Its heading (none when the page says it already: Profiles, UI / Log), its settings, then its rows; switched off,
 -- they're drawn faded, still settable.
+-- Searching (pg.q), under "PAGE · SECTION" in place of its heading, only its lines that match, folded or not: all of
+-- them when its page's or its own name does; nothing at all when none does.
 local function draw_section(view, pane, pg, s, page)
-    if not (s.on == nil and s.title == page) and heading(pane, pg, s) then return end
+    local y0, hits, head = pg.y, pg.hits, nil
+    if pg.q then
+        head = t(page) .. (s.title ~= page and ('  /  ' .. t(s.title)) or '')
+        pg.whole = head:lower():find(pg.q, 1, true) ~= nil
+        pg.all = pg.whole
+        pg.y = pg.y + S(HEAD_H)
+        shown(pg, pg.all)
+    elseif not (s.on == nil and s.title == page) and heading(pane, pg, s) then
+        return
+    end
     pg.alpha = s.on == false and 0.55 or 1
     local body = BODIES[s.id]
     if body then body(view, pg) end
     if s.rows then section_rows(pg, s, body ~= nil, pane) end
     pg.alpha = 1
+    if pg.q then
+        shown(pg, true)
+        if not pg.whole and pg.hits == hits then pg.y = y0; return end
+        kit.text_spaced(pg.dl, pg.lx, y0 + S(HEAD_H) / 2, string.upper(head), P.teal, kit.fonts.semi_italic, S(SMALL),
+            math.max(1, S(1.2)))
+    end
     pg.y = pg.y + S(14)
 end
 
@@ -1991,8 +2032,9 @@ local function draw_sidebar(view, pane, pages, name, x, y, w, h)
     end
 end
 
--- A page's title line: its name, `note` after it, the close button (open[1] = false) at the right, a line under.
-local function title_bar(title, note_, x, y, w, open, scale)
+-- A page's title line: its name, `note` after it, the close button (open[1] = false) at the right, a line under;
+-- given `query` ({ text }), the search box before the scale box, with an X to clear it.
+local function title_bar(title, note_, x, y, w, open, scale, query)
     local dl = imgui.GetWindowDrawList()
     local cy = y + S(TITLE_H) / 2
     local font, px = kit.fonts.semi, S(BODY)
@@ -2025,6 +2067,18 @@ local function title_bar(title, note_, x, y, w, open, scale)
         if typed then new = typed end
         if new then act.set('ui.scale', util.clamp(new, 50, 200)) end
     end
+    if query then
+        local sw = math.min(S(200), edge - S(10) - S(22) - (x + S(LEFT) + kit.measure(title, font, px) + S(12)))
+        if sw >= S(70) then
+            local sx = edge - S(10) - S(22) - sw
+            kit.input('##sk_settings_search', sx, cy, sw, query, 48, t('Search settings'))
+            if query[1] ~= '' then
+                if close_mark('##sk_search_clear', sx + sw + S(12), cy, S(16)) then query[1] = '' end
+                kit.tip(t('Clear the search'))
+            end
+            edge = sx
+        end
+    end
     if note_ then
         local nx = x + S(LEFT) + kit.measure(title, font, px) + S(10)
         local room = edge - S(8) - nx
@@ -2036,16 +2090,25 @@ local function title_bar(title, note_, x, y, w, open, scale)
 end
 
 -- The page's sections, scrolling under its title. A Lua error inside still ends the child, then is raised.
-local function draw_page(view, pane, page, x, y, w, h, open, scale)
-    title_bar(t(page.name), page.name == 'Profiles' and view.profiles.active and f('loaded: %s', view.profiles.active) or nil,
-        x, y, w, open, scale)
+-- With words in the search box (pane.query), every page's matching settings instead, under the title Search.
+local function draw_page(view, pane, pages, page, x, y, w, h, open, scale)
+    pane.query = pane.query or { '' }
+    local q = pane.query[1]:match('^%s*(.-)%s*$'):lower()
+    q = q ~= '' and q or nil
+    title_bar(q and t('Search') or t(page.name),
+        not q and page.name == 'Profiles' and view.profiles.active and f('loaded: %s', view.profiles.active) or nil,
+        x, y, w, open, scale, pane.query)
     imgui.SetCursorScreenPos({ x, y + S(TITLE_H) + 1 })
     local ok, err = true, nil
-    if kit.child('##sk_pane_' .. page.name, w, h - S(TITLE_H) - 1) then
+    if kit.child('##sk_pane_' .. (q and '?search' or page.name), w, h - S(TITLE_H) - 1) then
         ok, err = pcall(function ()
             local cx, cy = imgui.GetCursorScreenPos()
-            local pg = { dl = imgui.GetWindowDrawList(), x = cx, w = w, y = cy + S(10), lx = cx + S(LEFT), right = cx + w - S(PAD), alpha = 1 }
-            for _, s in ipairs(page.sections) do draw_section(view, pane, pg, s, page.name) end
+            local pg = { dl = imgui.GetWindowDrawList(), x = cx, w = w, y = cy + S(10), lx = cx + S(LEFT), right = cx + w - S(PAD), alpha = 1,
+                         q = q, hits = 0 }
+            for _, p in ipairs(q and pages or { page }) do
+                for _, s in ipairs(p.sections) do draw_section(view, pane, pg, s, p.name) end
+            end
+            if q and pg.y == cy + S(10) then note(pg, f('No setting matches "%s".', pane.query[1])) end
             imgui.SetCursorScreenPos({ cx, pg.y })
             imgui.Dummy({ 1, S(10) })  -- what's drawn has no item: this one tells the child how far it scrolls
         end)
@@ -2064,7 +2127,7 @@ local function draw_settings(view, key, name, x, y, side, pw, ph, open)
     draw_sidebar(view, pane, pages, name, x, y, side, ph)
     local page = find(pages, pane.page)
     if page then
-        draw_page(view, pane, page, x + side + 1, y, pw - side - 1, ph, open, key == '' and ui_scale(view.ui) or nil)
+        draw_page(view, pane, pages, page, x + side + 1, y, pw - side - 1, ph, open, key == '' and ui_scale(view.ui) or nil)
     end
 end
 

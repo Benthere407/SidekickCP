@@ -9,6 +9,8 @@ speed over MP when people are in trouble. Plus a few interface additions.
 
 ## Versions
 
+- **3.1.5-cp8**: a Search settings box in Sidekick Settings' title bar: every page's matching settings in one
+  list, usable there (§6).
 - **3.1.5-cp7**: Hold my commands: a held command of yours is always the next action, shown in the Action Queue's
   Next slot (§5.6, §5.7); Ignore what this job can't do (§5.12).
 - **3.1.5-cp6**: Hold my commands under lag and with the Shorthand plugin: `/raw` commands recognised, a spell not yet
@@ -21,6 +23,20 @@ speed over MP when people are in trouble. Plus a few interface additions.
 - **3.1.5-cp2**: Learn the wait (§2.1), Hold my commands (§5.6), the Action Queue window (§5.7), saved names for
   Tracked players (§5.8).
 - **3.1.5-cp1**: first release: everything else below.
+
+### 3.1.5-cp8 in detail
+
+**Search in Sidekick Settings** (§6, Standard theme)
+- A **Search settings** box in the title bar of Sidekick Settings, before the scale box (yours and other sessions'
+  windows). While it has words in it, the page shows every setting on every page whose name holds them, under
+  "PAGE / SECTION" headings, each still usable right there; an **X** beside the box clears it.
+- What it matches: a setting's name (Overcure, Heal range), a spell or ability row's name and its tiers (cure ii finds
+  the Cure row), a debuff's name (shows the debuff chips), a group heading (targets shows Heal Targets), or a page or
+  section name (heal shows the whole Heal page). Folded sections are searched too. Case doesn't matter.
+- Not matched: tooltip text. A section's on/off switch isn't shown in the results (it stays on its page).
+- How (`ui/window.lua`): while searching, a line that doesn't match is drawn off screen (out of sight and out of the
+  pointer's reach) with everything under it, until a line that matches; sections with no match take no room.
+- Files changed: `ui/window.lua`, `README.md`, `CHANGES.md`. Not yet tried in game.
 
 ### 3.1.5-cp7 in detail
 
@@ -192,7 +208,7 @@ speed over MP when people are in trouble. Plus a few interface additions.
 | Addon folder / main file | `addons/sidekick/Sidekick.lua` | `addons/SidekickCP/SidekickCP.lua` |
 | Load command | `/addon load sidekick` | `/addon load sidekickcp` |
 | Settings, profiles, theme, session files | `config/addons/sidekick/` | `config/addons/sidekickcp/` |
-| Version | `3.1.5` | `3.1.5-cp7` |
+| Version | `3.1.5` | `3.1.5-cp8` |
 | HUD title | Sidekick | SidekickCP |
 
 - Chat commands are unchanged (`/sk`, `/sidekick`). **Don't load Sidekick and SidekickCP together**: both answer `/sk`.
@@ -376,6 +392,7 @@ An area cure goes as soon as either trigger is met within one area cure's reach:
 
 ## 6. Interface (Standard theme)
 
+- **Search settings** box in Sidekick Settings' title bar: every page's matching settings in one list (cp8).
 - **Window scale** at the top of Sidekick Settings: `< 100% >` stepper, 5 % steps, 50–200 %; click the value to type
   one (`ui.scale`).
 - **Resizable Settings window** with a resize triangle in the bottom-right corner; its size is saved

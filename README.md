@@ -34,7 +34,7 @@ Heals, cures, buffs, raises and recovers for you, your party, your alliance and 
 - **Buffs**: Area buffs check only you by default; trusts are ignored for buffs.
 - **New picks**: Devotion target, Wake-with spell, Drain/Aspir and Drain/Aspir Samba "highest available", Songs/Rolls
   before heals (BRD/COR).
-- **UI**: window scale and resize, a HUD menu, a TOOLS list in Settings, a Party State window for the Standard theme.
+- **UI**: a search box in Sidekick Settings, window scale and resize, a HUD menu, a TOOLS list in Settings, a Party State window for the Standard theme.
 - **Learn the wait**: the gap after each spell is tuned from packets, down toward the server's real limit.
 - **Hold my commands**: your own `/ma`, `/ja`, `/ws`... (typed, macro or `/mss`) sent while it casts are held and
   sent the moment the cast lands, ahead of its next action.
