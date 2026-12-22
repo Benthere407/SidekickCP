@@ -583,11 +583,14 @@ local function member(party, player, em, i, zone, now)
         u.buffs = buffs.of(sid, now)
     end
     -- Under Weakness or a Curse their max is for now: none is kept, it's estimated from HP%
-    -- until they're seen at full again without it. Yours the client gives whole.
+    -- until they're seen at full again without it. Yours the client gives, but it can keep the weakened one after
+    -- Weakness wears off (SidekickCP: 490 HP at 34% with a max of 411, so nothing to heal): checked against your HP
+    -- and HP% as anyone's is, and estimated from them while it disagrees.
     if any(u.buffs, MAX_HP_SHIFTS) then max_hp[sid] = nil
     elseif u.hpp == 100 and u.hp > 0 then max_hp[sid] = u.hp end
-    if i == 0 and player:GetHPMax() > 0 then max_hp[sid] = player:GetHPMax(); u.max_hp = max_hp[sid]
-    else u.max_hp = max_of(sid, u.hp, u.hpp) end
+    if i == 0 and player:GetHPMax() > 0 then max_hp[sid] = player:GetHPMax() end
+    u.max_hp = max_of(sid, u.hp, u.hpp)
+    if i == 0 and not u.max_hp and player:GetHPMax() > 0 then u.max_hp = player:GetHPMax() end
     u.max_known = max_hp[sid] ~= nil
     u.hot = observed.hot(sid, now, u.buffs[REGEN])
     return u

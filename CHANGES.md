@@ -9,6 +9,7 @@ speed over MP when people are in trouble. Plus a few interface additions.
 
 ## Versions
 
+- **3.1.5-cp9**: heals yourself again after Weakness wears off (§2.6); waking follows Heal Targets (§5.2).
 - **3.1.5-cp8**: a Search settings box in Sidekick Settings' title bar: every page's matching settings in one
   list, usable there (§6).
 - **3.1.5-cp7**: Hold my commands: a held command of yours is always the next action, shown in the Action Queue's
@@ -23,6 +24,25 @@ speed over MP when people are in trouble. Plus a few interface additions.
 - **3.1.5-cp2**: Learn the wait (§2.1), Hold my commands (§5.6), the Action Queue window (§5.7), saved names for
   Tracked players (§5.8).
 - **3.1.5-cp1**: first release: everything else below.
+
+### 3.1.5-cp9 in detail
+
+**Waking follows Heal Targets** (`behaviors/wake.lua`)
+- Reported: Sidekick cast Cure to wake people who weren't selected. Waking looked at everyone it could see asleep, the
+  alliance's other parties included, whatever was picked under Heal Targets.
+- Now only those on under Heal Targets are woken: a member unticked there is left asleep, and so are the alliance's
+  other parties unless turned on by name. An area cure aimed at a selected sleeper can still wake others near them.
+- Unchanged: waking still uses the cheapest cure tier that can go, one unticked for healing included.
+- Files changed: `behaviors/wake.lua`, `ui/window.lua`, `ui/classic.lua` (tooltips), `CHANGES.md`. Loaded in game; not yet confirmed there.
+
+**Healing yourself after Weakness wears off** (`core/game.lua`)
+- Reported: a WHM at 33% HP cast Haste, Auspice and Reraise III, and never a Cure on themselves.
+- Cause: when Weakness wore off, the client went on giving the weakened max HP (411, with 490 HP at 34%). Sidekick
+  took your own max HP from the client unchecked, so you were missing no HP and no heal had anything to restore.
+- Now your max HP is checked against your HP and HP%, as everyone else's already was; while they disagree it's
+  estimated from HP%.
+- Files changed: `core/game.lua`, `CHANGES.md`. Tested outside the game with the numbers above; loaded in game, but not
+  yet seen through a Weakness wearing off.
 
 ### 3.1.5-cp8 in detail
 
@@ -208,7 +228,7 @@ speed over MP when people are in trouble. Plus a few interface additions.
 | Addon folder / main file | `addons/sidekick/Sidekick.lua` | `addons/SidekickCP/SidekickCP.lua` |
 | Load command | `/addon load sidekick` | `/addon load sidekickcp` |
 | Settings, profiles, theme, session files | `config/addons/sidekick/` | `config/addons/sidekickcp/` |
-| Version | `3.1.5` | `3.1.5-cp8` |
+| Version | `3.1.5` | `3.1.5-cp9` |
 | HUD title | Sidekick | SidekickCP |
 
 - Chat commands are unchanged (`/sk`, `/sidekick`). **Don't load Sidekick and SidekickCP together**: both answer `/sk`.
@@ -249,6 +269,11 @@ speed over MP when people are in trouble. Plus a few interface additions.
 ### 2.5 Heal range (`heal.max_dist`, default **20 yalms**, 0 = no limit)
 - Party members farther than this from you are never healed, never cast on, and don't count toward the Curaga rule.
   You are always included.
+
+### 2.6 Your own max HP is checked (`core/game.lua`) (cp9)
+- Was: taken from the client as it stands, which can stay at the weakened max after Weakness wears off, so you were
+  missing no HP and never got healed.
+- Now: checked against your HP and HP%, as everyone else's is, and estimated from HP% while they disagree.
 
 ---
 
@@ -297,6 +322,7 @@ An area cure goes as soon as either trigger is met within one area cure's reach:
 ### 5.2 Wake sleepers: spell to use (`wake.spell`)
 - A **Wake with** dropdown: Auto (Curaga for two or more asleep, else the cheapest), or a family (Cure, Curaga, Curing
   Waltz…), its cheapest tier that can go. Falls back to Auto while the picked family can't go.
+- Only those on under **Heal Targets** are woken; the alliance's other parties only when turned on by name (cp9).
 
 ### 5.3 Drain / Aspir: highest available
 - Drain and Aspir rows have a dropdown in place of per-tier checkboxes: **Auto (highest available)** casts the highest
@@ -446,7 +472,7 @@ An area cure goes as soon as either trigger is met within one area cure's reach:
 ## Files changed from Sidekick 3.1.5
 
 `SidekickCP.lua` (renamed from `Sidekick.lua`), `behaviors/buff.lua`, `behaviors/heal.lua`, `behaviors/recover.lua`,
-`behaviors/remove.lua`, `behaviors/wake.lua`, `core/can.lua`, `core/engine.lua`, `core/ja.lua`, `core/settings.lua`,
+`behaviors/remove.lua`, `behaviors/wake.lua`, `core/can.lua`, `core/engine.lua`, `core/game.lua`, `core/ja.lua`, `core/settings.lua`,
 `core/knowledge.lua`, `core/share.lua`, `core/themes.lua`, `jobs/blu.lua`, `jobs/brd.lua`, `jobs/cor.lua`, `ui/classic.lua`, `ui/kit.lua`, `ui/model.lua`,
 `ui/window.lua`, `README.md`; new: `core/able.lua`, `core/hold.lua`, `ui/party_state.lua`, `ui/queue_window.lua`, `ui/track_saved.lua`, `CHANGES.md`.
 

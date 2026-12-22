@@ -1847,7 +1847,8 @@ local SWITCH_HELP = {
         .. 'automation stopped too.',
     heal = 'Heal the party with the rows that are on.',
     revive = 'Raise fallen members with the rows that are on.',
-    wake = 'Wake a sleeping member with a cure or waltz that is on under Heal; an area one for two or more.',
+    wake = 'Wake a sleeping member with a cure or waltz that is on under Heal; an area one for two or more. Only '
+        .. 'those on under Heal Targets are woken.',
     remove = 'Remove the debuffs that are on for the players that are on, with the spells, abilities and items ticked.',
     buff = 'Keep the buffs that are on up on their targets.',
     roll = 'Keep the rolls picked up, and Double-Up the last one by the risk picked. Held for the group with '

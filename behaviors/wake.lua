@@ -9,6 +9,8 @@
     cfg.wake.spell names the family to wake with ('Cure', 'Curaga', 'Curing Waltz'...),
     its cheapest tier that can go; '' (Auto) for the above. While none of that family
     can go (recast, MP, its row off under Heal), Auto wakes them instead.
+    Only those healing looks after are woken (heal.skip, SidekickCP): a member unticked under Heal Targets isn't,
+    nor the alliance's other parties unless turned on there by name.
 ]]--
 
 local can = require('core.can')
@@ -18,12 +20,13 @@ local util = require('core.util')
 
 local function cost(a, g) return (a.mp or 0) + can.tp(a, g) end
 
--- Sleepers you can help, the focus member first.
+-- Sleepers you can help and healing looks after (Heal Targets), the focus member first.
 local function sleepers(g, cfg)
     local out = {}
     local focus = cfg.heal.focus:lower()
     for _, u in ipairs(g.units) do
-        if u.kind ~= 'self' and u.alive and u.in_zone and can.any(u.buffs, status.SLEEP) then
+        if u.kind ~= 'self' and u.alive and u.in_zone and can.any(u.buffs, status.SLEEP)
+                and not settings.left_out(cfg.heal.skip, u) then
             if focus ~= '' and u.name:lower() == focus then table.insert(out, 1, u) else out[#out + 1] = u end
         end
     end

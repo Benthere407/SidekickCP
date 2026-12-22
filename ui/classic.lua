@@ -166,7 +166,7 @@ local TIP = {
     group_target = '\nUntick to never heal them for their own sake;\nan area heal may still land on them.',
     reserve = 'Keep one stratagem in reserve for healing.\nBuff rows never spend the last charge, so\n'
         .. 'healing has one for Accession or Rapture.',
-    wake = 'Wakes a sleeping member with a cure or waltz;\nan area one when two or more are asleep.\nYou cannot wake yourself.',
+    wake = 'Wakes a sleeping member with a cure or waltz;\nan area one when two or more are asleep.\nOnly those on under Heal Targets are woken.\nYou cannot wake yourself.',
     remove = 'Removes debuffs with the spells, abilities\nand items checked, from the Removal Targets.\n'
         .. 'Debuffs to Remove picks which debuffs are\nworth removing, for everyone or one player.',
     remove_target = '\nUntick to never clear debuffs on them, Doom\ntoo: someone else sees to them.',
